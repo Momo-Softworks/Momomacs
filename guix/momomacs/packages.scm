@@ -17,7 +17,7 @@
   #:use-module (gnu packages)
   #:use-module (guix profiles)
   #:use-module (momomacs packages emacs)  ;channel-local emacs packages
-  #:use-module (momomacs packages fonts)  ;channel-local fonts (Geist)
+  #:use-module (momo packages fonts)       ;shared Momo font package (Geist)
   #:export (%momomacs-package-specifications
             momomacs-packages
             momomacs-manifest))

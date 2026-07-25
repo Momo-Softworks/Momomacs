@@ -37,7 +37,10 @@ On first launch, Emacs will automatically:
 Momomacs is also a *Guix channel*: its package set lives in the module
 =(momomacs packages)= (under =guix/=), which exports
 =%momomacs-package-specifications=, =(momomacs-packages)=, and
-=(momomacs-manifest)=.  Three ways to consume it:
+=(momomacs-manifest)=.  The channel declares a dependency on the Momo
+Softworks channel for shared packages such as =font-geist=; Guix fetches that
+dependency automatically when Momomacs is consumed as a channel.  Three ways
+to consume it:
 
 *One-off shell* — works from a plain checkout, no channel setup
 (=manifest.scm= is a thin wrapper over the module):

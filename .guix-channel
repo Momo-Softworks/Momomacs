@@ -2,4 +2,18 @@
 ;; guix/ (see "Package Modules in a Sub-directory" in the Guix manual).
 (channel
   (version 0)
-  (directory "guix"))
+  (directory "guix")
+  ;; Momomacs consumes shared Momo packages such as font-geist.  Declaring
+  ;; the dependency makes those modules available while Guix compiles this
+  ;; channel, rather than relying on a machine-specific load path.
+  (dependencies
+   (channel
+    (name momo)
+    (url "https://github.com/Momo-Softworks/Momo-Channel")
+    (branch "main")
+    (introduction
+     (channel-introduction
+      (version 0)
+      (commit "77323d4a28f0e4fb2ba96f098643c743e0627290")
+      (signer
+       "989C 4DF6 BE60 E876 9E71  2001 7B98 B55D E129 2F08"))))))
