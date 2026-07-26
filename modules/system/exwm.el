@@ -50,6 +50,31 @@
       (when (and program (executable-find program))
         (momo/exwm-launch-command command)))))
 
+(use-package desktop-environment
+  :demand t
+  :custom
+  (desktop-environment-music-toggle-command
+   "playerctl --player=spotify,%any play-pause")
+  (desktop-environment-music-next-command
+   "playerctl --player=spotify,%any next")
+  (desktop-environment-music-previous-command
+   "playerctl --player=spotify,%any previous")
+  (desktop-environment-music-stop-command
+   "playerctl --player=spotify,%any stop")
+  (desktop-environment-volume-get-command
+   "pactl get-sink-volume @DEFAULT_SINK@")
+  (desktop-environment-volume-set-command
+   "pactl set-sink-volume @DEFAULT_SINK@ %s")
+  (desktop-environment-volume-normal-increment "+5%")
+  (desktop-environment-volume-normal-decrement "-5%")
+  (desktop-environment-volume-small-increment "+1%")
+  (desktop-environment-volume-small-decrement "-1%")
+  (desktop-environment-volume-toggle-command
+   "pactl set-sink-mute @DEFAULT_SINK@ toggle")
+  (desktop-environment-volume-toggle-microphone-command
+   "pactl set-source-mute @DEFAULT_SOURCE@ toggle")
+  (desktop-environment-volume-toggle-regexp nil))
+
 (use-package exwm
   :demand t
   :config
@@ -64,7 +89,7 @@
         mouse-autoselect-window nil
         focus-follows-mouse nil
         exwm-input-prefix-keys
-        '(?	 ?\C-x ?\C-u ?\C-h ?\M-x ?\M-& ?\M-: ?\C-\M-j ?\C-\\)
+        '(?\t ?\C-x ?\C-u ?\C-h ?\M-x ?\M-& ?\M-: ?\C-\M-j ?\C-\\)
         exwm-input-simulation-keys
         '(([?\C-b] . [left])
           ([?\C-f] . [right])
@@ -81,6 +106,15 @@
         `(([?\s-r] . exwm-reset)
           ([?\s-w] . exwm-workspace-switch)
           ([?\s-&] . momo/exwm-shell-command)
+          (,(kbd "<XF86AudioPlay>") . desktop-environment-toggle-music)
+          (,(kbd "<XF86AudioPause>") . desktop-environment-toggle-music)
+          (,(kbd "<XF86AudioNext>") . desktop-environment-music-next)
+          (,(kbd "<XF86AudioPrev>") . desktop-environment-music-previous)
+          (,(kbd "<XF86AudioStop>") . desktop-environment-music-stop)
+          (,(kbd "<XF86AudioRaiseVolume>") . desktop-environment-volume-increment)
+          (,(kbd "<XF86AudioLowerVolume>") . desktop-environment-volume-decrement)
+          (,(kbd "<XF86AudioMute>") . desktop-environment-toggle-mute)
+          (,(kbd "<XF86AudioMicMute>") . desktop-environment-toggle-microphone-mute)
           (,(kbd "s-p") . xdg-launcher-run-app)
           (,(kbd "s-`") . (lambda ()
                             (interactive)
@@ -104,9 +138,8 @@
             (lambda ()
               (setq-local mode-line-format nil)))
 
-  (define-key exwm-mode-map [?	] #'self-insert-command)
-  (define-key exwm-mode-map [?
-] #'self-insert-command)
+  (define-key exwm-mode-map [?\t] #'self-insert-command)
+  (define-key exwm-mode-map [?\n] #'self-insert-command)
   (define-key exwm-mode-map (kbd "C-q") #'exwm-input-send-next-key)
 
   (setq exwm-randr-workspace-monitor-plist
