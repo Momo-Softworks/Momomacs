@@ -87,6 +87,151 @@ use the same =(momomacs packages)= import.
 Packages Momomacs uses that Guix cannot provide are listed at the bottom of
 =guix/momomacs/packages.scm= and are fetched by Elpaca at startup instead.
 
+* Email (mu4e)
+
+Momomacs provides portable multi-account mail through =mu4e=, =mbsync=, and
+=msmtp=.  Account metadata is declarative, but passwords, OAuth client secrets,
+and refresh tokens must stay outside Git and the Guix store.
+
+** Portable Momomacs layer
+
+The module =modules/social/mu4e.el= reads
+=~/.config/momomacs/mail-accounts.el= (or the equivalent under
+=$XDG_CONFIG_HOME=).  That file sets =momo-mail-accounts= to public metadata:
+
+#+begin_src elisp
+(setq momo-mail-accounts
+      '((:name "personal"
+         :address "person@example.com"
+         :full-name "Example Person"
+         :maildir "/personal"
+         :sent "/personal/Sent"
+         :drafts "/personal/Drafts"
+         :trash "/personal/Trash"
+         :archive "/personal/Archive")))
+#+end_src
+
+Each account becomes a mu4e context.  Its =:name= must match an account in
+=~/.msmtprc=; composing in that context sends through
+=msmtp --account=NAME=.  Mail is synchronized with =mbsync --all= every five
+minutes while mu4e is active.
+
+Non-Guix users install =mu= (which supplies mu4e), =isync=, and =msmtp= with
+their operating system package manager, then provide the account file above
+plus matching =~/.mbsyncrc= and =~/.msmtprc= files.  OAuth providers also need
+a token helper supported by their platform.  The Emacs module contains no Guix
+paths and deliberately uses =:ensure nil= because mu4e ships with =mu= rather
+than ELPA.
+
+** Declarative Guix Home layer
+
+The reusable =(momomacs services mail)= module installs the complete runtime,
+creates per-account Maildir roots, initializes the mu database, and generates:
+
+- =~/.mbsyncrc=
+- =~/.msmtprc=
+- =~/.config/momomacs/mail-accounts.el=
+
+A Guix Home configuration supplies account records:
+
+#+begin_src scheme
+(use-modules (momomacs services mail))
+
+(define accounts
+  (list
+   (momomacs-mail-account
+    (name "personal")
+    (address "person@example.com")
+    (full-name "Example Person")
+    (imap-host "imap.example.com")
+    (imap-user "person@example.com")
+    (credential-command "pass show mail/personal")
+    (smtp-host "smtp.example.com")
+    (smtp-user "person@example.com")
+    (sent "Sent")
+    (drafts "Drafts")
+    (trash "Trash")
+    (archive "Archive"))))
+
+(home-environment
+  (services
+   (cons (service home-momomacs-mail-service-type
+                  (momomacs-mail-configuration
+                   (accounts accounts)))
+         %base-home-services)))
+#+end_src
+
+The generated files contain only retrieval commands.  Never put a password,
+OAuth token, or OAuth client secret in a =momomacs-mail-account= record: Guix
+store files are readable by local users.
+
+** Password authentication with pass
+
+Initialize the GPG-backed password store once, then insert one entry per
+password-authenticated account:
+
+#+begin_src bash
+pass init YOUR-GPG-FINGERPRINT
+pass insert mail/personal
+#+end_src
+
+The first line of each entry must be only the IMAP/SMTP password (for Gmail,
+use a Google app password rather than the normal account password).  Use a
+=credential-command= such as =pass show mail/personal= in the account record.
+
+** Microsoft OAuth with oauth2ms
+
+Microsoft accounts require OAuth rather than ordinary IMAP passwords.  Create
+a separate Azure app registration and separate XDG root for each identity;
+=oauth2ms= stores one account cache per XDG root.  The app registration needs a
+loopback redirect URI matching =http://localhost:5000/getToken= and delegated
+IMAP and SMTP permissions.
+
+Create =$XDG_CONFIG_HOME/oauth2ms/config.json= inside each selected root with
+mode =0600=:
+
+#+begin_src json
+{
+  "tenant_id": "TENANT_ID_OR_consumers",
+  "client_id": "CLIENT_ID",
+  "client_secret": "CLIENT_SECRET",
+  "redirect_host": "localhost",
+  "redirect_port": "5000",
+  "redirect_path": "/getToken/",
+  "scopes": [
+    "https://outlook.office.com/IMAP.AccessAsUser.All",
+    "https://outlook.office.com/SMTP.Send"
+  ]
+}
+#+end_src
+
+Authorize once with the same command used by mbsync/msmtp:
+
+#+begin_src bash
+env XDG_CONFIG_HOME="$HOME/.config/oauth2ms-personal" \
+  oauth2ms -e YOUR-GPG-FINGERPRINT
+#+end_src
+
+The =-e= option must remain in =credential-command= so the mutable token cache
+is encrypted and can be decrypted on refresh.  The JSON app configuration
+contains a client secret, so keep it outside Git/Guix and restrict it to mode
+=0600=.
+
+** First synchronization
+
+After credentials are ready, verify each provider independently before running
+all accounts:
+
+#+begin_src bash
+mbsync --list-stores
+mbsync personal
+mu index
+#+end_src
+
+Then start =M-x mu4e=.  Folder names vary by provider; if a server exposes a
+different Sent, Drafts, Trash, or Archive name, update the corresponding
+account record and reconfigure before moving messages.
+
 * Project Structure
 ** config/
 User configuration files and utilities:
@@ -406,6 +551,7 @@ View actual startup time in messages buffer after launch.
 ** Social
 - ~elfeed~ - RSS/Atom feed reader
 - ~elfeed-tube~ - YouTube integration for elfeed
+- ~mu4e~ - Local, searchable multi-account email via mbsync and msmtp
 
 ** Defaults (Always Loaded)
 - ~savehist~ - Save minibuffer history
