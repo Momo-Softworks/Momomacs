@@ -100,6 +100,15 @@
     ;; --- Social ---
     "emacs-elfeed"
     "emacs-elfeed-tube"        ;loaded by modules/social/elfeed.el
+    ;; mu4e is shipped by mu rather than ELPA.  The remaining tools provide
+    ;; portable IMAP sync, SMTP sending, Microsoft OAuth, and GPG-backed
+    ;; credential lookup for modules/social/mu4e.el.
+    "mu"
+    "isync"
+    "msmtp"
+    "oauth2ms"
+    "cyrus-sasl-xoauth2"
+    "password-store"
 
     ;; --- System / terminal ---
     "emacs-eat"
