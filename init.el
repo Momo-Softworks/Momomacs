@@ -95,6 +95,7 @@
       
    ;; Social
    elfeed
+   mu4e
 
    ;; Gaming
    packwiz

@@ -13,6 +13,7 @@ PACKAGE-LIST is an alist of (PACKAGE-SYMBOL . RELATIVE-PATH) pairs."
 	   collect (cons key (momo/get-package-directory value))))
 
 (setq momo/packages-alist (momo/defun-packages '((elfeed . "social/elfeed")
+                                                 (mu4e . "social/mu4e")
 						 (doom-modeline . "UI/doom-modeline")
 						 (meow . "keybindings/meow")
 						 (vertico . "completions/vertico")
