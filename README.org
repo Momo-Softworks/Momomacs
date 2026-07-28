@@ -592,6 +592,32 @@ is — not by where it happens to sit on disk:
   ~domains/school/~ note. Also prospective-only for now — existing course
   folders keep their ad hoc shape until touched for another reason.
 
+*** Scaffolding
+
+Both prospective shapes have a real generator now, not just a spec to
+copy by hand:
+
+- *Software* — ~M-x momo/new-project~ → "Software (env/src/tests/dev)"
+  (or directly ~M-x momo/new-software-project~). Prompts for a name, a
+  domain tag, and an owner (~momo-softworks~/~personal~ under
+  ~~/Projects/~ — independently overridable from the domain, since
+  ownership and subject are orthogonal axes). Creates
+  ~env/src/tests/dev/doc~, each with a one-line purpose ~README.md~, a
+  ~.gitignore~ (~target/~, ~tmp/~), inits and commits the repo locally,
+  then chains straight into ~momo/org-new-project~ so the single
+  ~gtd/projects.org~ representation exists from the start — one
+  command, not a checklist to remember.
+- *School* — ~M-x momo/new-school-course~. Prompts for a course name,
+  creates ~resources/work/submissions~ under
+  ~~/Documents/School/~ (each with a purpose ~README.md~) plus
+  ~domains/school/<course>.org~ and a ~notes.org~ at the course root,
+  cross-linked both directions. No git init — ~Documents/School~ isn't
+  a single repo.
+
+Both normalize the given name to this system's naming convention
+(lowercase, hyphen-separated) via ~momo/normalize-slug~ before using it
+as a directory/file name.
+
 Every shape still gets a real ~domains/~ note in the mind-space — the shape
 of a project's *files* and whether it's *represented* in Documents/Org are
 separate questions; see the External Org Files section above for how an

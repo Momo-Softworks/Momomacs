@@ -5,6 +5,7 @@
   (interactive)
   (let* ((options-and-functions
           (list
+           '("Software (env/src/tests/dev)" . momo/new-software-project)
 	   (when (package-installed-p 'java-mode)
 	     '("Java" . momo/new-java-project))
            (when (package-installed-p 'racket-mode)
@@ -19,6 +20,91 @@
          (project-func (cdr (assoc project-type filtered-options-and-functions))))
     (when project-func
       (funcall project-func))))
+
+(defun momo/normalize-slug (s)
+  "Normalize S to this system's naming convention: lowercase,
+hyphen-separated, no spaces -- \"the same way Scheme is cased.\""
+  (let* ((down (downcase s))
+         (hyphenated (replace-regexp-in-string "[^a-z0-9]+" "-" down)))
+    (replace-regexp-in-string "\\(^-+\\|-+$\\)" "" hyphenated)))
+
+(defun momo/project--git-init-and-commit (dir message)
+  "Init a git repo at DIR (if not already one) and make an initial
+commit.  No global git identity exists on this machine, so this sets
+Samuel's identity locally for the new repo, the same identity already
+approved for use in Documents/Org."
+  (let ((default-directory dir))
+    (unless (file-directory-p (expand-file-name ".git" dir))
+      (call-process "git" nil nil nil "init"))
+    (call-process "git" nil nil nil "config" "user.name" "Samuel Willey")
+    (call-process "git" nil nil nil "config" "user.email" "samuel@thewilley.family")
+    (call-process "git" nil nil nil "add" "-A")
+    (call-process "git" nil nil nil "commit" "-m" message)))
+
+(defun momo/new-software-project ()
+  "Scaffold a new software project in the env/src/tests/dev shape
+\(references/tropin-project-shape.org in Documents/Org) and register
+it as actionable work in one action: a single gtd/projects.org
+heading, tagged by domain -- no separate domains/ entry, per this
+system's single-representation model."
+  (interactive)
+  (let* ((name (read-string "Project name: "))
+         (domain (completing-read "Domain (subject tag): " (momo/org-domain-tags) nil t))
+         (suggested-owner (if (member domain '("momo_softworks" "momo_computing"))
+                               "momo-softworks" "personal"))
+         (owner (completing-read "Owner (~/Projects/ subdirectory): "
+                                  '("momo-softworks" "personal") nil t suggested-owner))
+         (slug (momo/normalize-slug name))
+         (project-dir (expand-file-name slug (expand-file-name owner (car momo-projects)))))
+    (when (file-exists-p project-dir)
+      (user-error "Project directory already exists: %s" project-dir))
+    (dolist (entry '(("env" . "Dependency and environment setup (manifest, lockfiles, etc.).")
+                      ("src" . "Primary source, subdivided by subsystem/language as the project grows.")
+                      ("tests" . "Mirrors src/ 1:1 -- same relative path, `-test' suffix on the filename.")
+                      ("dev" . "REPL scratch, benchmarks, profiling -- things useful in development that must never ship.")
+                      ("doc" . "Documentation.")))
+      (let ((subdir (expand-file-name (car entry) project-dir)))
+        (make-directory subdir t)
+        (with-temp-file (expand-file-name "README.md" subdir)
+          (insert (format "# %s\n\n%s\n" (car entry) (cdr entry))))))
+    (with-temp-file (expand-file-name ".gitignore" project-dir)
+      (insert "target/\ntmp/\n"))
+    (with-temp-file (expand-file-name "README.md" project-dir)
+      (insert (format "# %s\n" name)))
+    (momo/project--git-init-and-commit project-dir "Scaffold project (env/src/tests/dev)")
+    (momo/org-new-project name domain)
+    (message "Scaffolded %s at %s (owner: %s), registered in gtd/projects.org tagged %s."
+             name project-dir owner domain)
+    project-dir))
+
+(defun momo/new-school-course (course-name)
+  "Scaffold a new course: resources/work/submissions under
+~/Documents/School/, plus a domains/school/ note and a notes.org at
+the course root cross-linking the two.  Not part of `momo/new-project'
+-- a course isn't a code-project type."
+  (interactive (list (read-string "Course name: ")))
+  (let* ((slug (momo/normalize-slug course-name))
+         (course-dir (expand-file-name slug "~/Documents/School/"))
+         (domain-file (expand-file-name (format "domains/school/%s.org" slug) momo-capture-directory)))
+    (when (file-exists-p course-dir)
+      (user-error "Course directory already exists: %s" course-dir))
+    (when (file-exists-p domain-file)
+      (user-error "Domain note already exists: %s" domain-file))
+    (dolist (entry '(("resources" . "Given-to-you material: slides, readings, provided files.")
+                      ("work" . "Self-contained authored projects/notes, kept whole.")
+                      ("submissions" . "What was actually turned in.")))
+      (let ((subdir (expand-file-name (car entry) course-dir)))
+        (make-directory subdir t)
+        (with-temp-file (expand-file-name "README.md" subdir)
+          (insert (format "# %s\n\n%s\n" (car entry) (cdr entry))))))
+    (with-temp-file (expand-file-name "notes.org" course-dir)
+      (insert (format "#+TITLE: %s\nSee [[file:%s][domain note]] for status/context.\n"
+                       course-name domain-file)))
+    (with-temp-file domain-file
+      (insert (format "#+TITLE: %s\n#+FILETAGS: :school:\n\n* What this is\n\nCourse material: [[file:%s][%s]]\n\n* Open\n\n"
+                       course-name course-dir course-dir)))
+    (message "Scaffolded course %s at %s, domain note at %s." course-name course-dir domain-file)
+    course-dir))
 
 (defun momo/new-racket-project ()
   (let* ((project-name (completing-read "Project Name:" '())))
