@@ -45,6 +45,7 @@
   :prefix momo/org-leader)
 
 (org-def
+  "a" #'org-agenda
   "c" #'org-capture
   "r" #'org-refile)
 
@@ -57,7 +58,8 @@
   "f" #'org-roam-node-find
   "c" #'org-roam-capture
   "i" #'org-roam-node-insert
-  "j" #'org-roam-dailies-capture-today)
+  "j" #'org-roam-dailies-capture-today
+  "b" #'org-roam-buffer-toggle) ; backlinks panel -- the "living" part of Zettelkasten
 
 
 ;; Dired bindings

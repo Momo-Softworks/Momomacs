@@ -39,7 +39,7 @@ otherwise.  Override with the MOMO_USE_GUIX environment variable
   :type 'list
   :group 'momo)
 
-(defcustom momo-roam-directory (concat (getenv "HOME") "/Documents/Roam")
+(defcustom momo-roam-directory (concat (getenv "HOME") "/Documents/Org/roam")
   "Location of your org-roam"
   :type 'string
   :group 'momo)
@@ -47,6 +47,18 @@ otherwise.  Override with the MOMO_USE_GUIX environment variable
 (defcustom momo-capture-directory (concat (getenv "HOME") "/Documents/Org")
   "Location of your org captures"
   :type 'string
+  :group 'momo)
+
+(defcustom momo-external-org-files
+  (list (concat (getenv "HOME") "/Projects/personal/spritely-learning-helper/ROADMAP.org")
+        (concat (getenv "HOME") "/Projects/personal/spritely-learning-helper/QUESTIONS.org"))
+  "Org files outside `momo-capture-directory' that should still be scanned
+by the agenda -- typically planning docs living inside a self-contained,
+version-controlled project (its own git history, its own tooling) that
+would lose those benefits if physically relocated into Documents/Org.
+Tag headings/files in these projects with the relevant domain tag
+\(see `org-tag-alist' in org-config.el) so they still filter correctly."
+  :type '(repeat file)
   :group 'momo)
 
 (defcustom momo-personal-dir

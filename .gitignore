@@ -35,3 +35,4 @@ dirvish/
 session.*
 *.elc
 .#*
+org-clock-save.el

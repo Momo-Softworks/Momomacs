@@ -182,10 +182,11 @@ use a Google app password rather than the normal account password).  Use a
 ** Microsoft OAuth with oauth2ms
 
 Microsoft accounts require OAuth rather than ordinary IMAP passwords.  Create
-a separate Azure app registration and separate XDG root for each identity;
-=oauth2ms= stores one account cache per XDG root.  The app registration needs a
-loopback redirect URI matching =http://localhost:5000/getToken= and delegated
-IMAP and SMTP permissions.
+a separate Azure app registration, configuration root, and data root for each
+identity: oauth2ms reads app configuration from =XDG_CONFIG_HOME= but stores
+its token cache under =XDG_DATA_HOME=.  The app registration needs a loopback
+redirect URI matching =http://localhost:5000/getToken= and delegated IMAP and
+SMTP permissions.
 
 Create =$XDG_CONFIG_HOME/oauth2ms/config.json= inside each selected root with
 mode =0600=:
@@ -209,13 +210,14 @@ Authorize once with the same command used by mbsync/msmtp:
 
 #+begin_src bash
 env XDG_CONFIG_HOME="$HOME/.config/oauth2ms-personal" \
+  XDG_DATA_HOME="$HOME/.local/share/oauth2ms-personal" \
   oauth2ms -e YOUR-GPG-FINGERPRINT
 #+end_src
 
-The =-e= option must remain in =credential-command= so the mutable token cache
-is encrypted and can be decrypted on refresh.  The JSON app configuration
-contains a client secret, so keep it outside Git/Guix and restrict it to mode
-=0600=.
+Both XDG roots and the =-e= option must remain in =credential-command= so each
+identity has a separate token cache and that cache can be decrypted on refresh.
+The JSON app configuration contains a client secret, so keep it outside
+Git/Guix and restrict it to mode =0600=.
 
 ** First synchronization
 
@@ -324,12 +326,13 @@ The configuration loads in this specific order to ensure dependencies are met:
 | r   | org-refile  | Refile current item |
 
 ** Org-roam (C-c n)
-| Key | Command                         | Description           |
-|-----+---------------------------------+-----------------------|
-| f   | org-roam-node-find              | Find or create node   |
-| c   | org-roam-capture                | Capture to roam       |
-| i   | org-roam-node-insert            | Insert node link      |
-| j   | org-roam-dailies-capture-today  | Today's daily note    |
+| Key | Command                         | Description             |
+|-----+---------------------------------+--------------------------|
+| f   | org-roam-node-find              | Find or create node     |
+| c   | org-roam-capture                | Capture to roam         |
+| i   | org-roam-node-insert            | Insert node link        |
+| j   | org-roam-dailies-capture-today  | Today's daily note      |
+| b   | org-roam-buffer-toggle          | Toggle backlinks panel  |
 
 ** Other Bindings
 | Key   | Command               | Description                    |
@@ -372,8 +375,11 @@ overlay's =early.el= (don't edit the framework file):
 - ~momo-use-guix~ - Use Guix as the package backend (default: auto-detected;
   =t= on a Guix System with ~guix~ on PATH, else ~nil~ → Elpaca)
 - ~momo-projects~ - List of project directories (default: ~'("~/Projects")~)
-- ~momo-roam-directory~ - Org-roam notes (default: ~"~/Documents/Roam"~)
+- ~momo-roam-directory~ - Org-roam notes (default: ~"~/Documents/Org/roam"~)
 - ~momo-capture-directory~ - Org captures (default: ~"~/Documents/Org"~)
+- ~momo-external-org-files~ - Org files outside ~momo-capture-directory~ still
+  scanned by the agenda (default: the Spritely learning project's
+  ~ROADMAP.org~/~QUESTIONS.org~)
 - ~momo-personal-dir~ - Personal overlay location (default:
   ~"~/.config/momomacs"~)
 
@@ -467,26 +473,128 @@ Or edit ~init.el~ to change the default theme.
 * Org-mode Configuration
 
 ** Directories
-- *Roam notes*: ~~/Documents/Roam/~ (customizable via ~roam-directory~)
-- *Org captures*: ~~/Documents/Org/~ (customizable via ~capture-directory~)
+
+Everything lives under ~~/Documents/Org/~ (~org-directory~ /
+~momo-capture-directory~):
+
+- ~gtd/~ - the trusted GTD flow: ~inbox.org~, ~tasks.org~, ~projects.org~,
+  ~someday.org~, ~waiting.org~, ~ticklers.org~, ~ideas.org~, ~journal.org~,
+  plus ~archive/~ for archived items. Subject/business lives in tags here
+  (see Domain Tags below), not in separate per-subject files, so there is
+  one list to trust and review.
+- ~domains/~ - subject-first reference & support material (meeting notes,
+  project background) that isn't itself part of the actionable flow:
+  ~momo-computing/~, ~momo-softworks/~, ~school/~, ~personal/~, ~church/~,
+  ~minecraft/~, ~hobbies/~, ~guix/~. Every domain gets a real, substantive
+  note — even for a project whose actual code/bulk lives elsewhere (see
+  Project Shapes below); a domain is never just an empty folder or a
+  one-line redirect.
+- ~schedule/~ - recurring weekly schedules. ~schedule/samuel.org~ is in the
+  agenda; ~schedule/twin/twin.org~ deliberately is not.
+- ~roam/~ - the knowledge-base "brain" (customizable via
+  ~momo-roam-directory~), flat and link-driven rather than folder-driven.
+- ~.attach/~ - centralized ~org-attach~ store for non-org reference files
+  (contracts, invoices), keyed by heading ID instead of scattered loose
+  files.
+- ~export/~ - gitignored sink for every rendered export (HTML/PDF/TeX/ICS).
 
 ** Capture Templates
 
-| Key | Type     | Description                      |
-|-----+----------+----------------------------------|
-| t   | Todo     | Capture a task                   |
-| j   | Journal  | Journal entry with timestamp     |
-| i   | Idea     | Quick idea capture               |
-| T   | Tickler  | Future reminder/tickler item     |
+| Key | Type     | Target              | Description                      |
+|-----+----------+---------------------+-----------------------------------|
+| t   | Todo     | ~gtd/inbox.org~     | Quick capture; refile it later    |
+| j   | Journal  | ~gtd/journal.org~   | Journal entry with timestamp      |
+| i   | Idea     | ~gtd/ideas.org~     | Quick idea capture                |
+| T   | Tickler  | ~gtd/ticklers.org~  | Future reminder/tickler item      |
 
 ** GTD Refile Targets
 
-The configuration supports Getting Things Done workflow with these refile targets:
-- ~tasks.org~ - Active tasks
-- ~someday.org~ - Someday/maybe items
+The configuration supports a Getting Things Done workflow: capture fast into
+the inbox, then periodically process it into one of these refile targets
+(all under ~gtd/~):
+- ~tasks.org~ - Active next actions
 - ~projects.org~ - Multi-step projects
-- ~delegated.org~ - Delegated tasks
-- ~trash.org~ - Archived/cancelled items
+- ~someday.org~ - Someday/maybe items
+- ~waiting.org~ - Delegated / waiting-for items
+- ~ticklers.org~ - Future reminders
+
+Archived/cancelled items go to ~gtd/archive/~ via ~org-archive-location~
+(~C-c C-x C-a~), rather than a refile target.
+
+** Domain Tags
+
+Subject/business separation is metadata, not folders, so the GTD lists stay
+a single trusted pool:
+
+| Tag             | Key | Meaning                          |
+|-----------------+-----+-----------------------------------|
+| ~momo_computing~ | c   | Momo Computing (MSP/IT services) |
+| ~momo_softworks~ | s   | Momo Softworks                   |
+| ~personal~       | p   | Personal                         |
+| ~school~         | o   | School                           |
+| ~church~         | u   | Church                           |
+| ~minecraft~      | m   | Minecraft (modding/server)        |
+| ~hobbies~        | h   | Personal side projects/learning  |
+| ~guix~           | g   | Guix system/home administration  |
+
+~C-c o a~ opens the agenda dispatcher (previously unbound); from there,
+~n~ is the combined agenda+all-TODOs view, and
+~c~/~s~/~p~/~o~/~u~/~m~/~h~/~g~ filter to just that domain's tagged items.
+
+** Agenda Scope
+
+~org-agenda-files~ is computed from every file under ~gtd/~ (excluding
+~archive/~), every file under ~domains/~, ~schedule/samuel.org~, and every
+file listed in ~momo-external-org-files~ — so business/project TODOs filed
+in ~domains/**~ are just as visible to the agenda as GTD items, not siloed
+away in a file nothing scans.
+
+*** External Org Files
+
+~momo-external-org-files~ (in ~user-config.el~) whitelists specific org
+files that live *outside* ~Documents/Org~ but should still be scanned by
+the agenda — typically planning docs (a ~ROADMAP.org~, a ~TODO.org~) inside
+a self-contained, version-controlled project that would lose its git
+history or break its own tooling if physically relocated. Tag headings (or
+the whole file via ~#+FILETAGS:~) with the relevant domain tag so they
+still filter correctly in the per-domain agenda views above, without ever
+moving the file. Current entries: the Spritely learning project's
+~ROADMAP.org~/~QUESTIONS.org~.
+
+** Project Shapes
+
+Documents/Org models thinking; it is not where code or coursework lives.
+Actual projects get one of a few shapes, chosen by what kind of project it
+is — not by where it happens to sit on disk:
+
+- *Your own software projects* — the ~env/src/tests/dev/doc~ shape from
+  [[https://trop.in/blog/a-sane-directory-structure-for-software-projects][A Sane Directory Structure for Software Projects]]
+  (strict separation by purpose: ~env/~ for dependency/environment setup,
+  ~src/~ for primary source grouped by language/subsystem, ~tests/~
+  mirroring ~src/~ 1:1, ~dev/~ for snippets/benchmarks that never ship).
+  Adopted going forward for new projects; existing projects are migrated
+  opportunistically rather than all at once, since reshaping a live repo
+  risks breaking build configs and scripts that reference current paths.
+- *Other people's / upstream projects* — not yours to restructure, so they
+  aren't. Live under ~~/Projects/external/~ (e.g. ~external/kawa~, a
+  geiser-kawa clone Samuel contributes patches to) — bucketed for
+  discoverability, internals untouched.
+- *Tool-mandated shapes* — some projects have a shape fixed by the tool
+  they're built with, not by convention (e.g. a packwiz modpack's
+  ~pack.toml~/~index.toml~/~mods/*.pw.toml~ layout). Exempt from the
+  software-project shape on principle, not neglect.
+- *School projects* — adapted purpose-separation rather than force-fitting
+  ~src~/~tests~ onto coursework: ~resources/~ (slides, readings, provided
+  files), ~work/~ (writing/coding in progress), ~submissions/~ (what was
+  actually turned in), plus a ~notes.org~ tying it to the matching
+  ~domains/school/~ note. Also prospective-only for now — existing course
+  folders keep their ad hoc shape until touched for another reason.
+
+Every shape still gets a real ~domains/~ note in the mind-space — the shape
+of a project's *files* and whether it's *represented* in Documents/Org are
+separate questions; see the External Org Files section above for how an
+external/upstream project's own actionable items still reach the agenda
+without being physically moved.
 
 ** Org-mode Features
 - Auto-align tags disabled (modern clean look)
@@ -494,6 +602,98 @@ The configuration supports Getting Things Done workflow with these refile target
 - Pretty entities (render LaTeX symbols)
 - Indented startup
 - Custom agenda time grid with Unicode characters
+
+** TODO Dependencies
+
+~org-enforce-todo-dependencies~ is on. Add ~:ORDERED: t~ to a parent
+heading's ~:PROPERTIES:~ drawer to block its children from being marked
+DONE out of order; add ~:NOBLOCKING: t~ to a specific child to exempt it.
+
+** Clocking
+
+~C-c C-x C-i~ / ~C-c C-x C-o~ (Org's own default bindings, nothing custom
+needed) start/stop the clock on the entry at point. History persists
+across Emacs restarts (~org-clock-persist~). To see a report, insert a
+report block with ~C-c C-x x~, then type ~clocktable~ — or write one by
+hand:
+
+#+begin_src org
+#+BEGIN: clocktable :scope subtree :maxlevel 3
+#+END:
+#+end_src
+
+~C-c C-c~ on the block (re)computes it.
+
+** Effort Estimates
+
+~C-c C-x e~ (~org-set-effort~) sets an ~EFFORT~ property on the entry at
+point, offering a fast-select list (~org-global-properties~ sets it
+globally: 0, 0:10, 0:30, 1:00, 2:00, 3:00, 4:00, 5:00, 6:00, 7:00 — same
+list everywhere, no per-file setup needed). Entirely optional per task,
+nothing requires it.
+
+- ~C-c C-x C-c~ (~org-columns~) — column view, shows Task / Effort /
+  clocked time (~%CLOCKSUM~) side by side across a whole subtree or file.
+  ~S-<RIGHT>~/~S-<LEFT>~ cycle a field through the allowed values.
+- In the agenda, press ~/~ to filter by effort — "what fits in the time I
+  actually have" instead of scanning a flat list.
+- Fixed schedule blocks count against the day's effort budget in agenda
+  column view (~org-agenda-columns-add-appointments-to-effort-sum~),
+  since the schedule is already appt-armed.
+- Pairs with clocking: compare ~EFFORT~ (planned) against ~CLOCKSUM~
+  (actual) to calibrate estimates over time.
+
+** Framework Mechanisms
+
+Per PHILOSOPHY.org's "prefer framework enforcement over convention for
+anything procedural" principle: these three mechanisms make the correct
+behavior the structural default, instead of a rule to remember.
+
+*** Refile-Time Domain-Tag Check
+
+Hooked onto ~org-after-refile-insert-hook~, which fires right after
+~org-refile~ places an entry at its new location. If the refiled entry
+(including inherited tags) has no domain tag, it prompts to set one
+(~org-set-tags-command~) on the spot — rather than silently sitting
+untagged and invisible to every domain-filtered agenda view, which is
+exactly what happened to two real meeting-notes files earlier in this
+system's life.
+
+*** Project Creation
+
+~M-x momo/org-new-project~ prompts for a project name and a domain, then
+creates a single ~TODO~ heading in ~gtd/projects.org~, tagged with the
+domain. ~gtd/projects.org~ is the *only* place a project's actionable
+status lives — ~domains/~ stays reference-only (catalog/context, e.g.
+~domains/momo-softworks/projects.org~), written by hand when there's
+something worth documenting, cross-referenced by tag rather than
+mirrored as a duplicate status entry. (An earlier version of this
+command wrote a matching domain entry automatically — that solved the
+wrong problem, making duplication convenient instead of asking whether
+it should exist. Removed.)
+
+*** Weekly Review
+
+~M-x momo/org-weekly-review~ walks the review in a fixed sequence,
+asking before each step whether to proceed:
+
+1. Process the inbox (~gtd/inbox.org~)
+2. Check tagging on ~gtd/tasks.org~ (reports any untagged open TODOs)
+3. Resolve fleeting ideas in ~gtd/ideas.org~ one at a time: *(d)iscard*,
+   *(a)ctionable* (refiles into the normal GTD flow — the domain-tag
+   check still fires), *(p)romote* (creates a linked permanent note in
+   ~roam/~ and removes the fleeting version — the tool builds the node
+   and opens it, the actual rewrite-in-your-own-words stays a human
+   step), or *(s)kip*.
+4. Compare clocktable vs. effort estimates
+5. Review ~gtd/waiting.org~ for stalled follow-ups
+6. Check agenda deadlines (opens the ~n~ combined view)
+7. Scan domain notes for staleness (reports the 5 oldest-modified files
+   under ~domains/~)
+
+The tool forces the sequence; the judgment calls at each step (what to
+refile where, what's actually stale, what an idea is actually worth)
+still need a human.
 
 * Performance
 
