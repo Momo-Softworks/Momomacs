@@ -98,6 +98,38 @@
 (setq org-archive-location
       (concat (expand-file-name "gtd/archive/" momo-capture-directory) "%s_archive::"))
 
+;; `%s' in `org-archive-location' only ever expands to the bare file
+;; name, never the path -- so two files with the same basename in
+;; different domains (there are already two: both momo-softworks/ and
+;; momo-computing/ have a meeting-notes.org, and both guix/ and
+;; momo-computing/ have a systems.org) collide into the exact same
+;; archive target, silently interleaving two domains' completed items.
+;; Fix it structurally rather than relying on remembering to avoid
+;; duplicate basenames: compute a location from the file's full path
+;; relative to `momo-capture-directory' instead, so it can't collide by
+;; construction.
+(defun momo/org-archive-location-for-buffer ()
+  "Collision-proof archive location, unique per source file's full
+relative path under `momo-capture-directory' rather than just its
+bare basename.  Keeps the `.org' extension as part of the flattened
+name, matching Org's own default convention (`Projects.org' archives
+to `Projects.org_archive', extension kept, `_archive' appended after)
+-- so the result is still recognized as an Org file by anything that
+pattern-matches on that suffix."
+  (if (and buffer-file-name (string-prefix-p momo-capture-directory buffer-file-name))
+      (let* ((rel (file-relative-name buffer-file-name momo-capture-directory))
+             (flat (replace-regexp-in-string "/" "--" rel)))
+        (concat (expand-file-name "gtd/archive/" momo-capture-directory) flat "_archive::"))
+    org-archive-location))
+
+(defun momo/org-archive-location-advice (orig-fn &rest args)
+  "Rebind `org-archive-location' to a collision-proof value for the
+duration of an archive command."
+  (let ((org-archive-location (momo/org-archive-location-for-buffer)))
+    (apply orig-fn args)))
+
+(advice-add 'org-archive-subtree :around #'momo/org-archive-location-advice)
+
 ;; Single central attachment store, keyed by heading ID, instead of a
 ;; fragmented `data/' directory per source file.
 (setq org-attach-directory (expand-file-name ".attach/" momo-capture-directory))
@@ -317,6 +349,102 @@ memory."
   (dolist (step momo/org-weekly-review-steps)
     (when (y-or-n-p (format "Review step: %s -- proceed? " (car step)))
       (funcall (cdr step)))))
+
+;; Staggered review cadence -- what "no decided cadence" actually turns
+;; into: a recurring task with three escalating checkpoints (later
+;; today, tomorrow, end of week) instead of one all-or-nothing due
+;; date.  You can defer forward through the sequence, but end of week
+;; is the floor -- from there it's run the review now, or make an
+;; explicit real commitment (a genuine `org-schedule' to a real date),
+;; not another free slide.
+(defconst momo/org-review-heading "Weekly review"
+  "Exact heading text of the recurring review task in gtd/tasks.org.")
+
+(defun momo/org-review--set-scheduled (date-string &optional repeater)
+  "Set SCHEDULED on the entry at point to DATE-STRING (e.g.
+\"2026-08-02\"), appending REPEATER (e.g. \"+1w\") if given.  Neither
+`org-schedule' nor `org-add-planning-info' preserve a repeater cookie
+passed as part of the time string, so this edits the planning line
+directly after the fact."
+  (org-add-planning-info 'scheduled date-string)
+  (when repeater
+    (save-excursion
+      (org-back-to-heading t)
+      (forward-line 1)
+      (when (looking-at "^\\(\\s-*SCHEDULED: <[0-9-]+ [A-Za-z]+\\)>")
+        (replace-match (concat (match-string 1) " " repeater ">"))))))
+
+(defun momo/org-review--next-sunday ()
+  "Date string (YYYY-MM-DD) for the coming Sunday; today counts if
+today is already Sunday."
+  (let* ((dow (nth 6 (decode-time)))
+         (days-ahead (mod (- 7 dow) 7)))
+    (format-time-string "%Y-%m-%d" (time-add (current-time) (days-to-time days-ahead)))))
+
+(defun momo/org-review--tomorrow ()
+  "Date string (YYYY-MM-DD) for tomorrow."
+  (format-time-string "%Y-%m-%d" (time-add (current-time) (days-to-time 1))))
+
+(defun momo/org-review--today ()
+  "Date string (YYYY-MM-DD) for today."
+  (format-time-string "%Y-%m-%d"))
+
+(defun momo/org-review--find ()
+  "Move point to the review heading in gtd/tasks.org, creating a
+weekly-repeating one (next Sunday, +1w) if it doesn't exist yet.
+Returns the buffer, with point left on the heading."
+  (let ((file (expand-file-name "gtd/tasks.org" momo-capture-directory)))
+    (with-current-buffer (find-file-noselect file)
+      (goto-char (point-min))
+      (unless (re-search-forward
+               (format "^\\*+ TODO %s$" (regexp-quote momo/org-review-heading)) nil t)
+        (goto-char (point-max))
+        (unless (or (bobp) (bolp)) (insert "\n"))
+        (insert (format "* TODO %s\n" momo/org-review-heading))
+        (forward-line -1)
+        (momo/org-review--set-scheduled (momo/org-review--next-sunday) "+1w")
+        (save-buffer)
+        (goto-char (point-min))
+        (re-search-forward (format "^\\*+ TODO %s$" (regexp-quote momo/org-review-heading))))
+      (org-back-to-heading t)
+      (current-buffer))))
+
+(defun momo/org-review-checkpoint ()
+  "Handle the weekly review when it comes up: run it now, or defer to
+the next checkpoint in the fixed sequence (later today -> tomorrow ->
+end of week).  At end of week, no more free deferral is offered --
+only run now, or an explicit `org-schedule' to a real date (a genuine
+commitment, not another slide)."
+  (interactive)
+  (with-current-buffer (momo/org-review--find)
+    (let* ((stage (org-entry-get nil "REVIEW_STAGE"))
+           (options (pcase stage
+                      ((or 'nil "") '("Run now" "Later today" "Tomorrow" "End of week"))
+                      ("today" '("Run now" "Tomorrow" "End of week"))
+                      ("tomorrow" '("Run now" "End of week"))
+                      (_ '("Run now" "Schedule a specific date"))))
+           (choice (completing-read
+                    (format "Weekly review (checkpoint: %s): " (if (or (null stage) (string= stage "")) "none yet" stage))
+                    options nil t)))
+      (pcase choice
+        ("Run now"
+         (momo/org-weekly-review)
+         (org-back-to-heading t)
+         (org-entry-delete nil "REVIEW_STAGE")
+         (org-todo "DONE"))
+        ("Later today"
+         (momo/org-review--set-scheduled (momo/org-review--today) "+1w")
+         (org-set-property "REVIEW_STAGE" "today"))
+        ("Tomorrow"
+         (momo/org-review--set-scheduled (momo/org-review--tomorrow) "+1w")
+         (org-set-property "REVIEW_STAGE" "tomorrow"))
+        ("End of week"
+         (momo/org-review--set-scheduled (momo/org-review--next-sunday) "+1w")
+         (org-set-property "REVIEW_STAGE" "end-of-week"))
+        ("Schedule a specific date"
+         (call-interactively #'org-schedule)
+         (org-set-property "REVIEW_STAGE" "committed")))
+      (save-buffer))))
 
 (provide 'org-config)
 ;;; org-config.el ends here

@@ -47,7 +47,8 @@
 (org-def
   "a" #'org-agenda
   "c" #'org-capture
-  "r" #'org-refile)
+  "r" #'org-refile
+  "w" #'momo/org-review-checkpoint) ; handle/defer the weekly review checkpoint
 
 ;; Roam bindings
 

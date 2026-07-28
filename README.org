@@ -320,10 +320,12 @@ The configuration loads in this specific order to ensure dependencies are met:
 | o   | momo/open-config    | Open init.el             |
 
 ** Org-mode (C-c o)
-| Key | Command     | Description       |
-|-----+-------------+-------------------|
-| c   | org-capture | Capture new item  |
-| r   | org-refile  | Refile current item |
+| Key | Command                     | Description                 |
+|-----+-----------------------------+------------------------------|
+| a   | org-agenda                  | Agenda dispatcher           |
+| c   | org-capture                 | Capture new item            |
+| r   | org-refile                  | Refile current item         |
+| w   | momo/org-review-checkpoint  | Handle/defer weekly review  |
 
 ** Org-roam (C-c n)
 | Key | Command                         | Description             |
@@ -694,6 +696,34 @@ asking before each step whether to proceed:
 The tool forces the sequence; the judgment calls at each step (what to
 refile where, what's actually stale, what an idea is actually worth)
 still need a human.
+
+*** Review Cadence
+
+The review has a real recurring anchor now: a "Weekly review" heading
+in ~gtd/tasks.org~, ~SCHEDULED~ with a weekly repeater. When it comes
+up, ~C-c o w~ (~M-x momo/org-review-checkpoint~) offers to run it now,
+or defer forward through a fixed sequence — *later today* → *tomorrow*
+→ *end of week*. Each checkpoint only offers the remaining, later
+options (you can't slide backward). At *end of week* there's no more
+free deferral: only run now, or an explicit ~org-schedule~ to a real
+date (a genuine commitment, tracked via a ~REVIEW_STAGE~ property, not
+another free slide). Running the review marks the heading ~DONE~,
+which — because of the repeater — resets it to ~TODO~ and reschedules
+it a week out automatically, clearing ~REVIEW_STAGE~.
+
+*** Collision-Proof Archiving
+
+~org-archive-location~'s ~%s~ only ever expands to a file's bare name,
+never its path — so two files sharing a basename in different domains
+(e.g. two ~meeting-notes.org~, or two ~systems.org~) would silently
+archive into the exact same target, interleaving two domains' history.
+An ~:around~ advice on ~org-archive-subtree~
+(~momo/org-archive-location-advice~) rebinds ~org-archive-location~ for
+the duration of the command to one computed from the file's full path
+relative to ~momo-capture-directory~ (slashes flattened to ~--~), so
+archiving from any two different files can never collide by
+construction. Normal usage is unchanged: ~C-c C-x C-a~ still archives
+the entry at point.
 
 * Performance
 
