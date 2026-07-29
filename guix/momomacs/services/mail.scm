@@ -150,6 +150,14 @@
        '("mu" "isync" "msmtp" "oauth2ms" "cyrus-sasl-xoauth2"
          "password-store")))
 
+(define (momomacs-mail-environment-variables config)
+  (let ((xoauth2 (specification->package "cyrus-sasl-xoauth2"))
+        (sasl (specification->package "cyrus-sasl")))
+    (list
+     (cons "SASL_PATH"
+           #~(string-append #$xoauth2 "/lib/sasl2:"
+                            #$sasl "/lib/sasl2")))))
+
 (define (momomacs-mail-home-files config)
   (let ((accounts (momomacs-mail-configuration-accounts config))
         (maildir (momomacs-mail-configuration-maildir config)))
@@ -195,6 +203,8 @@
    (extensions
     (list (service-extension home-profile-service-type
                              momomacs-mail-profile-packages)
+          (service-extension home-environment-variables-service-type
+                             momomacs-mail-environment-variables)
           (service-extension home-files-service-type
                              momomacs-mail-home-files)
           (service-extension home-xdg-configuration-files-service-type

@@ -1,0 +1,494 @@
+#+TITLE: Momomacs Mail Provider Guide
+#+AUTHOR: Momo Softworks
+#+OPTIONS: toc:3 num:nil
+
+* Purpose
+
+Momomacs mail is provider-neutral.  The portable Emacs layer consumes public
+account metadata and creates one mu4e context per account.  The reusable Guix
+Home service translates the same account declarations into mbsync, msmtp, and
+mu4e configuration.
+
+A provider is not hard-coded into Momomacs.  It is a
+~momomacs-mail-account~ record containing:
+
+| Field                  | Purpose |
+|------------------------+---------|
+| ~name~                 | Stable local account/context name; also the msmtp account name |
+| ~address~              | Address placed in the From header |
+| ~full-name~            | Human-readable sender name |
+| ~maildir~              | Optional local Maildir name; defaults to ~name~ |
+| ~imap-host~            | Incoming mail server |
+| ~imap-port~            | Incoming TLS port; defaults to 993 |
+| ~imap-user~            | Incoming login identity |
+| ~imap-auth~            | mbsync authentication mechanism; defaults to ~PLAIN~ |
+| ~credential-command~   | Command that prints a password or current OAuth token |
+| ~smtp-host~            | Outgoing mail server |
+| ~smtp-port~            | Outgoing port; defaults to 587 |
+| ~smtp-user~            | Outgoing login identity |
+| ~smtp-auth~            | msmtp authentication mechanism; defaults to ~plain~ |
+| ~smtp-starttls?~       | Use STARTTLS on the SMTP connection; defaults to ~#t~ |
+| ~sent~ / ~drafts~      | Provider mailbox names for sent messages and drafts |
+| ~trash~ / ~archive~    | Provider mailbox names for deleted and archived messages |
+
+The Guix store is readable by local users.  Therefore, account records may
+contain credential *lookup commands*, but must never contain passwords, OAuth
+client secrets, access tokens, or refresh tokens.
+
+* Architecture
+
+** Portable Momomacs layer
+
+~modules/social/mu4e.el~ reads:
+
+#+begin_example
+$XDG_CONFIG_HOME/momomacs/mail-accounts.el
+#+end_example
+
+This public metadata creates mu4e contexts and routes outgoing messages through
+~msmtp --account=NAME~.  It contains no provider passwords or OAuth state.
+
+Mail is stored below ~~/Mail/~ and mu indexes that local Maildir tree.  While
+mu4e is active, Momomacs runs ~mbsync --all~ every five minutes.
+
+** Declarative Guix Home layer
+
+The module ~(momomacs services mail)~ exports:
+
+- ~momomacs-mail-account~
+- ~momomacs-mail-configuration~
+- ~home-momomacs-mail-service-type~
+
+The service installs mu, isync/mbsync, msmtp, oauth2ms, the Cyrus SASL XOAUTH2
+plugin, and password-store.  It generates:
+
+- =~/.mbsyncrc=
+- =~/.msmtprc=
+- =~/.config/momomacs/mail-accounts.el=
+
+It also creates account Maildirs and initializes mu with every declared sender
+address.
+
+** Non-Guix systems
+
+Install mu (including mu4e), isync/mbsync, msmtp, and an appropriate credential
+helper with the operating system package manager.  Create the same public
+Momomacs account file and matching mbsync/msmtp accounts manually.  The Emacs
+module itself has no Guix paths or Guix dependencies.
+
+* Shared secret setup
+
+** Password-store
+
+Initialize password-store once using a secret GPG key:
+
+#+begin_src shell
+pass init YOUR-GPG-FINGERPRINT
+#+end_src
+
+For a password-authenticated provider, create one entry:
+
+#+begin_src shell
+pass insert mail/ACCOUNT-NAME
+#+end_src
+
+The first line must contain only the IMAP/SMTP password.  The corresponding
+account record uses:
+
+#+begin_src scheme
+(credential-command "pass show mail/ACCOUNT-NAME")
+#+end_src
+
+Do not enter credentials into Git-tracked files or this document.
+
+** Microsoft OAuth with oauth2ms
+
+Microsoft accounts require OAuth.  oauth2ms stores one identity per XDG root,
+so every Microsoft identity needs its own root and Azure application setup.
+
+For an account named ~ACCOUNT-NAME~, create:
+
+#+begin_example
+~/.config/oauth2ms-ACCOUNT-NAME/oauth2ms/config.json
+#+end_example
+
+Restrict it because it contains the Azure client secret:
+
+#+begin_src shell
+chmod 600 ~/.config/oauth2ms-ACCOUNT-NAME/oauth2ms/config.json
+#+end_src
+
+The JSON has this shape:
+
+#+begin_example
+{
+  "tenant_id": "TENANT_ID_OR_consumers",
+  "client_id": "CLIENT_ID",
+  "client_secret": "CLIENT_SECRET",
+  "redirect_host": "localhost",
+  "redirect_port": "5000",
+  "redirect_path": "/getToken/",
+  "scopes": [
+    "https://outlook.office.com/IMAP.AccessAsUser.All",
+    "https://outlook.office.com/SMTP.Send"
+  ]
+}
+#+end_example
+
+The Azure application redirect URI must match:
+
+#+begin_example
+http://localhost:5000/getToken
+#+end_example
+
+Authorize once in a browser:
+
+#+begin_src shell
+env XDG_CONFIG_HOME="$HOME/.config/oauth2ms-ACCOUNT-NAME" \
+  XDG_DATA_HOME="$HOME/.local/share/oauth2ms-ACCOUNT-NAME" \
+  oauth2ms -e YOUR-GPG-FINGERPRINT
+#+end_src
+
+Keep the same XDG roots and ~-e~ argument in the account's credential command.
+~XDG_CONFIG_HOME~ selects the app configuration, while ~XDG_DATA_HOME~ isolates
+the mutable token cache.  oauth2ms needs ~-e~ on every invocation to decrypt
+and update that GPG-encrypted cache:
+
+#+begin_src scheme
+(credential-command
+ (string-append
+  "env XDG_CONFIG_HOME=$HOME/.config/oauth2ms-ACCOUNT-NAME "
+  "XDG_DATA_HOME=$HOME/.local/share/oauth2ms-ACCOUNT-NAME "
+  "oauth2ms -e YOUR-GPG-FINGERPRINT"))
+#+end_src
+
+The JSON client-secret file remains mutable and outside Guix.  The OAuth token
+cache is also mutable, account-specific, and encrypted to the chosen GPG key.
+
+* Outlook.com / Hotmail
+
+** Provider characteristics
+
+- Consumer Microsoft identity
+- OAuth/XOAUTH2 authentication
+- IMAP through Outlook's Office 365 endpoint
+- SMTP through the Outlook.com submission endpoint
+
+** Azure application
+
+Register an application that supports personal Microsoft accounts.  Use
+~consumers~ as ~tenant_id~ unless the application registration provides a more
+specific consumer tenant value.  Grant delegated IMAP and SMTP permissions and
+configure the loopback redirect URI described above.
+
+** Guix account template
+
+#+begin_src scheme
+(momomacs-mail-account
+ (name "hotmail")
+ (address "PERSON@hotmail.com")
+ (full-name "Full Name")
+ (imap-host "outlook.office365.com")
+ (imap-user "PERSON@hotmail.com")
+ (imap-auth "XOAUTH2")
+ (credential-command
+  (string-append
+   "env XDG_CONFIG_HOME=$HOME/.config/oauth2ms-hotmail "
+   "XDG_DATA_HOME=$HOME/.local/share/oauth2ms-hotmail "
+   "oauth2ms -e GPG-FINGERPRINT"))
+ (smtp-host "smtp-mail.outlook.com")
+ (smtp-user "PERSON@hotmail.com")
+ (smtp-auth "xoauth2")
+ (sent "Sent")
+ (drafts "Drafts")
+ (trash "Deleted")
+ (archive "Archive"))
+#+end_src
+
+** First use
+
+1. Create and protect the oauth2ms JSON configuration.
+2. Run oauth2ms manually and complete browser consent.
+3. Confirm that a token is printed without an authentication error.
+4. Synchronize only this channel with ~mbsync hotmail~.
+5. Run ~mu index~.
+6. Inspect the server's folder names before moving or deleting mail.
+
+If Microsoft accepts IMAP but rejects sending, verify that the application has
+SMTP permission and that authenticated SMTP is allowed for the account.
+
+* Microsoft 365 custom domain
+
+** Provider characteristics
+
+- Organizational Microsoft Entra ID tenant
+- OAuth/XOAUTH2 authentication
+- Usually requires tenant or mail administrator cooperation
+- Uses the Office 365 SMTP submission endpoint
+
+DNS ownership of a custom domain does not determine the client settings; its
+Microsoft 365 tenant does.
+
+** Azure application
+
+Register the OAuth application in the organization that owns the mailbox.  Use
+the organization's tenant ID rather than ~consumers~.  Depending on tenant
+policy, an administrator may need to grant consent for delegated IMAP and SMTP
+permissions.  Authenticated SMTP may also need to be enabled for the mailbox.
+
+** Guix account template
+
+#+begin_src scheme
+(momomacs-mail-account
+ (name "work")
+ (address "PERSON@example.com")
+ (full-name "Full Name")
+ (imap-host "outlook.office365.com")
+ (imap-user "PERSON@example.com")
+ (imap-auth "XOAUTH2")
+ (credential-command
+  (string-append
+   "env XDG_CONFIG_HOME=$HOME/.config/oauth2ms-work "
+   "XDG_DATA_HOME=$HOME/.local/share/oauth2ms-work "
+   "oauth2ms -e GPG-FINGERPRINT"))
+ (smtp-host "smtp.office365.com")
+ (smtp-user "PERSON@example.com")
+ (smtp-auth "xoauth2")
+ (sent "Sent")
+ (drafts "Drafts")
+ (trash "Deleted")
+ (archive "Archive"))
+#+end_src
+
+** First use
+
+1. Confirm the mailbox is licensed and active in Microsoft 365.
+2. Register the application in the correct tenant.
+3. Create and protect the account-specific oauth2ms JSON configuration.
+4. Complete browser consent with the mailbox identity.
+5. Synchronize only this channel with ~mbsync work~.
+6. Test SMTP after IMAP succeeds; tenant policy often affects SMTP separately.
+
+* Gmail
+
+** Provider characteristics
+
+- Standard TLS IMAP and SMTP
+- An app password is the simplest setup for this stack
+- Google two-step verification is required before creating an app password
+
+Never use the normal Google account password in password-store for this
+configuration.
+
+** Google account preparation
+
+1. Enable two-step verification on the Google account.
+2. Create an app password for mail on this machine.
+3. Store that app password with ~pass insert mail/gmail~.
+4. Confirm IMAP access is available for the account; managed Google Workspace
+   administrators may restrict it.
+
+** Guix account template
+
+#+begin_src scheme
+(momomacs-mail-account
+ (name "gmail")
+ (address "PERSON@gmail.com")
+ (full-name "Full Name")
+ (imap-host "imap.gmail.com")
+ (imap-user "PERSON@gmail.com")
+ (credential-command "pass show mail/gmail")
+ (smtp-host "smtp.gmail.com")
+ (smtp-user "PERSON@gmail.com")
+ (sent "[Gmail]/Sent Mail")
+ (drafts "[Gmail]/Drafts")
+ (trash "[Gmail]/Trash")
+ (archive "[Gmail]/All Mail"))
+#+end_src
+
+** First use
+
+1. Verify ~pass show mail/gmail~ returns the app password.
+2. Synchronize only Gmail with ~mbsync gmail~.
+3. Run ~mu index~.
+4. Confirm that Gmail exposed the expected localized folder names.
+
+Gmail labels appear as IMAP mailboxes.  Synchronizing every mailbox can produce
+many local folders and can represent one message in more than one label.  Add
+mbsync pattern controls to the service if a future configuration needs a
+restricted label set.
+
+* Stalwart Mail Server
+
+** Provider characteristics
+
+- Standards-based IMAP and SMTP
+- Supports password authentication over TLS and can also support OAuth
+- Folder names are controlled by the server/account rather than a global
+  commercial-provider convention
+
+For the current password-based setup, store the mailbox password in
+password-store.  Do not store an administrator credential.
+
+** Guix account template
+
+#+begin_src scheme
+(momomacs-mail-account
+ (name "family")
+ (address "PERSON@example.family")
+ (full-name "Full Name")
+ (imap-host "mail.example.family")
+ (imap-user "PERSON@example.family")
+ (credential-command "pass show mail/family")
+ (smtp-host "mail.example.family")
+ (smtp-port 465)
+ (smtp-user "PERSON@example.family")
+ (smtp-starttls? #f)
+ (sent "Sent")
+ (drafts "Drafts")
+ (trash "Trash")
+ (archive "Archive"))
+#+end_src
+
+Port 465 uses implicit TLS, so ~smtp-starttls?~ is ~#f~.  For a server using
+submission port 587 with STARTTLS, omit ~smtp-port~ and ~smtp-starttls?~ to use
+the defaults.
+
+** First use
+
+1. Store the mailbox password with ~pass insert mail/family~.
+2. Verify the server certificate is valid for the configured mail host.
+3. Synchronize only this channel with ~mbsync family~.
+4. Run ~mu index~.
+5. Confirm the account's actual Sent, Drafts, Trash, and Archive names.
+
+If password authentication is disabled on Stalwart, change ~imap-auth~ and
+~smtp-auth~ to mechanisms supported by the server and replace the credential
+command with a token provider.  No Momomacs module change is required.
+
+* Adding another provider
+
+A new provider normally requires only another account record:
+
+1. Determine its IMAP host, port, TLS mode, user, and authentication mechanism.
+2. Determine its SMTP host, port, TLS mode, user, and authentication mechanism.
+3. Choose a credential command that prints only the current password or token.
+4. Determine the exact remote Sent, Drafts, Trash, and Archive mailbox names.
+5. Add the account record to ~momomacs-mail-configuration~.
+6. Run ~guix home build~ before reconfiguring.
+7. Reconfigure Guix Home.
+8. Synchronize the new account by name before using ~mbsync --all~.
+9. Run ~mu index~ and verify its mu4e context.
+
+No provider-specific Emacs Lisp is needed unless the provider has behavior that
+cannot be represented by the existing account fields.
+
+* Everyday use in Emacs
+
+** Open mail
+
+Use:
+
+#+begin_example
+M-x mu4e
+#+end_example
+
+Messages opened from an account Maildir automatically select that account's
+context.
+
+** Synchronize and index
+
+Use:
+
+#+begin_example
+M-x mu4e-update-mail-and-index
+#+end_example
+
+Momomacs runs ~mbsync --all~ and then updates the mu index.  To isolate an
+authentication or provider problem, run ~mbsync ACCOUNT-NAME~ in a terminal.
+
+** Compose
+
+Use:
+
+#+begin_example
+M-x mu4e-compose-new
+#+end_example
+
+When there is no message context to infer an identity from, Momomacs asks which
+account context to use.  The selected context sets the From address, sender
+name, special folders, and ~msmtp --account=NAME~ route.
+
+Before sending important mail, verify the From address shown in the compose
+buffer.  Changing only the visible From header does not replace selecting the
+correct context, because the context also chooses the SMTP account.
+
+** Archive, delete, and draft behavior
+
+mu4e uses the special folders declared in the selected account.  Verify folder
+names after the first sync, especially for localized accounts or servers with
+custom folder naming.  A wrong folder declaration can create an unintended
+mailbox when mbsync has ~Create Both~ enabled.
+
+* Verification checklist
+
+For each account, complete these checks independently:
+
+- [ ] Credential command succeeds without exposing the secret in configuration
+- [ ] IMAP authentication succeeds
+- [ ] Mailboxes synchronize into the expected ~~/Mail/ACCOUNT/~ directory
+- [ ] The account appears as a mu4e context
+- [ ] Sent, Drafts, Trash, and Archive names match the server
+- [ ] A message can be sent to another owned address
+- [ ] The sent message appears in the intended Sent mailbox
+- [ ] Replying selects the same account automatically
+- [ ] ~mbsync --all~ succeeds after every account works independently
+
+* Troubleshooting
+
+** Credential command fails
+
+Run the exact credential command from the account record.  For ~pass~, confirm
+the entry name and GPG key.  For oauth2ms, confirm that ~XDG_CONFIG_HOME~,
+~XDG_DATA_HOME~, and the ~-e~ fingerprint exactly match the initial
+authorization command.
+
+** IMAP works but SMTP fails
+
+- Verify the SMTP host and port are provider-specific.
+- Verify ~smtp-starttls?~: port 587 normally uses STARTTLS; port 465 normally
+  uses implicit TLS.
+- For Microsoft 365, check mailbox-level and tenant-level authenticated SMTP
+  policy.
+- Confirm that msmtp uses the same token/password command as mbsync.
+
+** Microsoft continually asks for consent
+
+The wrong XDG root, missing ~-e~ argument, changed GPG key, expired Azure client
+secret, or tenant policy can prevent refresh-token reuse.  Each Microsoft
+identity must have a distinct oauth2ms XDG root.
+
+** Messages appear under the wrong context
+
+The generated account ~:maildir~ must match the local mbsync Maildir root.  The
+context matcher uses that root and will not intentionally match another account
+whose name merely begins with the same characters.
+
+** Special folders are wrong
+
+List or synchronize the account, inspect the exact local mailbox names, then
+change ~sent~, ~drafts~, ~trash~, or ~archive~ in the account record and
+reconfigure.  Do this before moving messages in bulk.
+
+** Inspect generated configuration
+
+On Guix Home, these are generated files and should not be edited directly:
+
+#+begin_src shell
+readlink -f ~/.mbsyncrc
+readlink -f ~/.msmtprc
+readlink -f ~/.config/momomacs/mail-accounts.el
+#+end_src
+
+Make persistent changes in the account records and run ~guix home build~ before
+~guix home reconfigure~.

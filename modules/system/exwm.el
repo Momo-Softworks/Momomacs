@@ -29,6 +29,21 @@
   (require 'eat)
   (eat))
 
+(defun momo/exwm-modeline-setup ()
+  "Switch an EXWM buffer to the pared-down `exwm' modeline layout.
+See the `doom-modeline-def-modeline' call in UI/doom-modeline.el for
+which segments that layout keeps. Two icons are disabled separately
+here rather than dropped from the layout, since both belong to the
+`buffer-info'/`major-mode' segments whose text is still wanted:
+- `doom-modeline-major-mode-icon' would render as the Xorg logo
+  (nf-linux-xorg) -- clutter, not information.
+- `doom-modeline-buffer-state-icon' is a read-only padlock, but EXWM
+  buffers are always read-only (they are a handle onto an X window,
+  not editable text), so it never changes and never says anything."
+  (setq-local doom-modeline-major-mode-icon nil
+              doom-modeline-buffer-state-icon nil)
+  (doom-modeline-set-modeline 'exwm))
+
 (defun momo/exwm-rename-buffer-by-class ()
   "Rename an EXWM buffer to its X class name."
   (when (and (boundp 'exwm-class-name) exwm-class-name)
@@ -131,6 +146,7 @@
                           (exwm-workspace-switch-create ,i))))
                     (number-sequence 0 9))))
 
+  (add-hook 'exwm-mode-hook #'momo/exwm-modeline-setup)
   (add-hook 'exwm-update-class-hook #'momo/exwm-rename-buffer-by-class)
   (add-hook 'exwm-update-title-hook #'momo/exwm-rename-buffer-by-title)
   (add-hook 'exwm-init-hook #'momo/exwm-run-init-commands)

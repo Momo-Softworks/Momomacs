@@ -85,14 +85,18 @@ Signal `user-error' for missing fields or ambiguous names and addresses."
   momo-mail-accounts)
 
 (defun momo/mail-account-matches-message-p (account message)
-  "Return non-nil when MESSAGE belongs to ACCOUNT's Maildir root."
-  (let* ((root (string-remove-suffix "/" (plist-get account :maildir)))
-         (maildir (if (fboundp 'mu4e-message-field)
-                      (mu4e-message-field message :maildir)
-                    (plist-get message :maildir))))
-    (and (stringp maildir)
-         (or (string= maildir root)
-             (string-prefix-p (concat root "/") maildir)))))
+  "Return non-nil when MESSAGE belongs to ACCOUNT's Maildir root.
+MESSAGE may be nil (e.g. when mu4e determines a context with no
+message at point, such as in the main view); return nil in that case
+rather than erroring."
+  (when message
+    (let* ((root (string-remove-suffix "/" (plist-get account :maildir)))
+           (maildir (if (fboundp 'mu4e-message-field)
+                        (mu4e-message-field message :maildir)
+                      (plist-get message :maildir))))
+      (and (stringp maildir)
+           (or (string= maildir root)
+               (string-prefix-p (concat root "/") maildir))))))
 
 (defun momo/mail-context-vars (account)
   "Build mu4e context variables for ACCOUNT."
@@ -143,7 +147,31 @@ Signal `user-error' for missing fields or ambiguous names and addresses."
         message-kill-buffer-on-exit t)
   :config
   (momo/mail-load-accounts)
-  (momo/mail-configure-contexts))
+  (momo/mail-configure-contexts)
+  ;; mu4e's favorite-bookmark modeline item (the "U:620/620" global segment)
+  ;; defaults to a blunt ASCII "U:"/"N:"/"R:"/"C:" prefix. Every other icon in
+  ;; this modeline (padlock, EXWM/Xorg glyph) comes from `nerd-icons', so swap
+  ;; in matching mail glyphs here too instead of mu4e's plain-Unicode emoji
+  ;; fallback, and turn on `mu4e-use-fancy-chars' so they're actually used.
+  ;;
+  ;; `nerd-icons-mdicon' (Material Design set) was tried first, but its
+  ;; codepoints sit above the Basic Multilingual Plane (e.g. nf-md-email is
+  ;; #xF01EE); an inactive mode-line's face fails to resolve a font for that
+  ;; range and falls back to literal hex text. `nerd-icons-faicon' (Font
+  ;; Awesome) codepoints stay in the ordinary #xE000-#xF8FF PUA -- the same
+  ;; range the existing padlock/Xorg glyphs use, which render fine everywhere
+  ;; -- so use that set instead. A trailing space is baked into each glyph
+  ;; string (rather than patching mu4e's own formatting function) to put
+  ;; daylight between the icon and the unread/total count that follows it.
+  (setq mu4e-use-fancy-chars t
+        mu4e-modeline-all-clear
+        (cons "C:" (concat (nerd-icons-faicon "nf-fa-envelope_o") " "))
+        mu4e-modeline-all-read
+        (cons "R:" (concat (nerd-icons-faicon "nf-fa-envelope_open_o") " "))
+        mu4e-modeline-unread-items
+        (cons "U:" (concat (nerd-icons-faicon "nf-fa-envelope") " "))
+        mu4e-modeline-new-items
+        (cons "N:" (concat (nerd-icons-faicon "nf-fa-bell") " "))))
 
 (provide 'momo-mu4e)
 ;;; mu4e.el ends here
