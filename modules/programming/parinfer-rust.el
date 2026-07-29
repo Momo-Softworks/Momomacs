@@ -55,14 +55,48 @@
     (condition-case nil
         (module-load parinfer-rust-library)
       (error nil)))
+  ;; org-babel-tangle builds each tangled file's output in an invisible
+  ;; buffer via `find-file-noselect' -- real major-mode, real
+  ;; buffer-file-name, but NEVER shown in any window, then written and
+  ;; killed (see `org-babel-with-temp-filebuffer' in ob-tangle.el). That
+  ;; still fires this file's mode `:hook's and turns parinfer-rust-mode
+  ;; on in its normal "deferred" state (not just via the force-enable
+  ;; advice below). Parinfer's async paren-inference then runs on
+  ;; bulk-`insert'ed (not typed) text and can corrupt it before
+  ;; `write-region' finishes: confirmed 2026-07-28 via a tangle to a
+  ;; remote TRAMP target that silently reordered/dropped parentheses --
+  ;; a fast local write finished before the async correction landed, a
+  ;; slower network write didn't, which is why it looked TRAMP-specific
+  ;; at first. Just guarding the force-enable advice below turned out
+  ;; NOT to be enough (deferred activation alone still corrupted
+  ;; things under test) -- the fix that actually held up is keeping
+  ;; parinfer-rust-mode from turning on at all in tangle's own
+  ;; buffers, by removing it from the relevant mode hooks for the
+  ;; dynamic extent of the tangle.
+  (defvar momo/org-babel-tangle-in-progress nil
+    "Non-nil for the dynamic extent of `org-babel-tangle'.
+Also used by the force-enable advice below as a defense-in-depth
+guard, though the real fix is the hook removal here.")
+  (with-eval-after-load 'ob-tangle
+    (advice-add 'org-babel-tangle :around
+                (lambda (orig-fn &rest args)
+                  (let* ((momo/org-babel-tangle-in-progress t)
+                         (scheme-mode-hook (remove 'parinfer-rust-mode scheme-mode-hook))
+                         (lisp-mode-hook (remove 'parinfer-rust-mode lisp-mode-hook))
+                         (emacs-lisp-mode-hook (remove 'parinfer-rust-mode emacs-lisp-mode-hook))
+                         (racket-mode-hook (remove 'parinfer-rust-mode racket-mode-hook)))
+                    (apply orig-fn args)))))
   ;; parinfer-rust-mode defers full activation when the buffer isn't in
   ;; the selected window (e.g. restored buffers at startup).  Force a
   ;; real enable whenever the mode turns on but the change tracker is
-  ;; missing (the telltale sign of a deferred half-enable).
+  ;; missing (the telltale sign of a deferred half-enable) -- except
+  ;; during org-babel-tangle (see above), where forcing it corrupts the
+  ;; buffer instead of fixing anything.
   (advice-add 'parinfer-rust-mode :after
               (lambda (&rest _)
                 (when (and parinfer-rust-mode
-                           (not parinfer-rust--change-tracker))
+                           (not parinfer-rust--change-tracker)
+                           (not momo/org-babel-tangle-in-progress))
                   (parinfer-rust-mode-enable))))
   ;; A safe line-kill that won't fight parinfer's paren inference.
   (defun momo/parinfer-safe-kill-whole-line ()
