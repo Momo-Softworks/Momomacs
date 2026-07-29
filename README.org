@@ -234,6 +234,85 @@ Then start =M-x mu4e=.  Folder names vary by provider; if a server exposes a
 different Sent, Drafts, Trash, or Archive name, update the corresponding
 account record and reconfigure before moving messages.
 
+* Desktop file picker (Dired via xdg-desktop-portal)
+
+When an X/Wayland app (browser, Signal, etc.) opens a file "Open"/"Save"
+dialog, xdg-desktop-portal routes the FileChooser portal to
+=xdg-desktop-portal-termfilechooser= (an upstream Guix package), which runs
+a small wrapper script. The wrapper hands the portal's arguments (multiple,
+directory, save flags, suggested path, output file) to =momo/portal-file-pick=
+— a function defined in =config/dired-file-picker.el= — over a running Emacs
+server (=emacsclient=). That function opens a full-frame Dirvish session to
+pick from, and writes the chosen path(s) back to the portal's output file. If
+no Emacs server is reachable at the configured socket, the wrapper falls back
+to a plain =zenity --file-selection= dialog (when the fallback is enabled,
+which is the default), so the desktop's file dialog does not simply hang or
+fail silently when Emacs isn't running.
+
+** Declarative Guix Home layer
+
+The reusable =(momomacs services dired-file-picker)= module installs the
+complete runtime, manages the wrapper script, and generates the necessary
+XDG config files. A Guix Home configuration provides a
+=momomacs-dired-file-picker-configuration= record with these fields:
+
+- ~emacs~ - The Emacs package providing emacsclient (default: =emacs=).
+- ~socket-name~ - Matches the server name the Emacs server started with
+  (default: ="server"=).
+- ~default-portal~ - The portal backend for all other requests (default:
+  ="kde=").
+- ~fallback?~ - Whether to install zenity and fall back to it when no Emacs
+  server is reachable (default: =#t=).
+
+#+begin_src scheme
+(use-modules (momomacs services dired-file-picker))
+
+(home-environment
+  (services
+   (cons (service home-dired-file-picker-service-type
+                  (momomacs-dired-file-picker-configuration
+                   (default-portal "kde")))
+         %base-home-services)))
+#+end_src
+
+** Non-Guix users
+
+Non-Guix users install =xdg-desktop-portal-termfilechooser= from their
+distribution or source, and =zenity= if they want the fallback dialog.
+The following configuration files must be created by hand:
+
+#+begin_src conf
+; ~/.config/xdg-desktop-portal-termfilechooser/config
+[filechooser]
+cmd=/path/to/your/wrapper-script
+default_dir=$HOME
+create_help_file=0
+open_mode=suggested
+save_mode=suggested
+#+end_src
+
+#+begin_src conf
+; ~/.config/xdg-desktop-portal/portals.conf
+[preferred]
+default=kde
+org.freedesktop.impl.portal.FileChooser=termfilechooser
+#+end_src
+
+(Note: =kde= above is an example; substitute whatever portal backend your
+desktop actually uses.)
+
+The wrapper script (referenced by =cmd= above) must be a script that reads
+five positional arguments (multiple, directory, save, suggested path, output
+file), builds an Elisp form calling =(momo/portal-file-pick ...)= with those
+arguments as properly-quoted Elisp string literals, and executes it via
+=emacsclient --socket-name <path-to-socket> -e '<form>'=. String quoting must
+match Elisp's reader rules (backslash and double-quote escaping) or paths
+containing quotes/backslashes will break the call.
+
+Finally, install =config/dired-file-picker.el= into Emacs's load-path and
+ensure an Emacs server is running (=M-x server-start= or =emacs --daemon=);
+otherwise, every dialog will immediately fall back to zenity or fail.
+
 * Project Structure
 ** config/
 User configuration files and utilities:
