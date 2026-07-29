@@ -43,19 +43,20 @@ approved for use in Documents/Org."
 
 (defun momo/new-software-project ()
   "Scaffold a new software project in the env/src/tests/dev shape
-\(references/tropin-project-shape.org in Documents/Org) and register
-it as actionable work in one action: a single gtd/projects.org
-heading, tagged by domain -- no separate domains/ entry, per this
-system's single-representation model."
+\(roam/tropin-project-shape.org) and register it as actionable work in
+one action: a single gtd/projects.org heading, tagged by domain -- no
+separate domain-file entry, per this system's single-representation
+model.  Lands as a real repo nested inside the chosen owner's domain
+folder under ~/Self/, alongside that domain's notes."
   (interactive)
   (let* ((name (read-string "Project name: "))
          (domain (completing-read "Domain (subject tag): " (momo/org-domain-tags) nil t))
          (suggested-owner (if (member domain '("momo_softworks" "momo_computing"))
                                "momo-softworks" "personal"))
-         (owner (completing-read "Owner (~/Projects/ subdirectory): "
+         (owner (completing-read "Owner (domain folder under ~/Self/): "
                                   '("momo-softworks" "personal") nil t suggested-owner))
          (slug (momo/normalize-slug name))
-         (project-dir (expand-file-name slug (expand-file-name owner (car momo-projects)))))
+         (project-dir (expand-file-name slug (expand-file-name owner momo-capture-directory))))
     (when (file-exists-p project-dir)
       (user-error "Project directory already exists: %s" project-dir))
     (dolist (entry '(("env" . "Dependency and environment setup (manifest, lockfiles, etc.).")
@@ -79,13 +80,13 @@ system's single-representation model."
 
 (defun momo/new-school-course (course-name)
   "Scaffold a new course: resources/work/submissions under
-~/Documents/School/, plus a domains/school/ note and a notes.org at
-the course root cross-linking the two.  Not part of `momo/new-project'
--- a course isn't a code-project type."
+~/Self/school/<slug>/, plus a course note directly in ~/Self/school/
+and a notes.org at the course root cross-linking the two.  Not part of
+`momo/new-project' -- a course isn't a code-project type."
   (interactive (list (read-string "Course name: ")))
   (let* ((slug (momo/normalize-slug course-name))
-         (course-dir (expand-file-name slug "~/Documents/School/"))
-         (domain-file (expand-file-name (format "domains/school/%s.org" slug) momo-capture-directory)))
+         (course-dir (expand-file-name slug (expand-file-name "school" momo-capture-directory)))
+         (domain-file (expand-file-name (format "school/%s.org" slug) momo-capture-directory)))
     (when (file-exists-p course-dir)
       (user-error "Course directory already exists: %s" course-dir))
     (when (file-exists-p domain-file)
@@ -108,13 +109,13 @@ the course root cross-linking the two.  Not part of `momo/new-project'
 
 (defun momo/new-racket-project ()
   (let* ((project-name (completing-read "Project Name:" '())))
-    (mkdir (concat (car momo-projects) "/" project-name))
-    (make-empty-file (concat (car momo-projects) "/" project-name "/main.scm"))))
+    (mkdir (concat momo-capture-directory "/" project-name))
+    (make-empty-file (concat momo-capture-directory "/" project-name "/main.scm"))))
 
 (defun momo/new-packwiz-project ()
   "Create a new packwiz modpack project and initialise it natively."
   (let* ((project-name (read-string "Modpack Name: "))
-         (dir (expand-file-name project-name (car momo-projects))))
+         (dir (expand-file-name project-name momo-capture-directory)))
     (make-directory dir t)
     (packwiz-init dir)))
 
@@ -131,12 +132,12 @@ the course root cross-linking the two.  Not part of `momo/new-project'
 
 (defun momo/new-java-gradle-project ()
   (let* ((project-name (completing-read "Project Name:" '())))
-    (mkdir (concat (car momo-projects) "/" project-name))
+    (mkdir (concat momo-capture-directory "/" project-name))
     ))
 
 (defun momo/new-java-minecraft-project ()
   (let* ((project-name (completing-read "Project Name:" '())))
-    (mkdir (concat (car momo-projects) "/" project-name))
+    (mkdir (concat momo-capture-directory "/" project-name))
     ))
 
 ;;; ---------------------------------------------------------------------------

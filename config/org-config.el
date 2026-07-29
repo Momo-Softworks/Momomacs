@@ -147,10 +147,23 @@ duration of an archive command."
         ("hobbies" . ?h)
         ("guix" . ?g)))
 
-;; Agenda scope: every GTD list + every domain note file + any external
-;; project files whitelisted via `momo-external-org-files', plus Samuel's
-;; own schedule.  Deliberately excludes `gtd/archive/' (done/dead items)
-;; and the twin's schedule (not Samuel's agenda to track).
+(defconst momo/org-domain-directories
+  '("momo-computing" "momo-softworks" "church" "school" "minecraft"
+    "hobbies" "guix" "personal")
+  "Top-level domain directories directly under `momo-capture-directory'.
+Each one holds its own notes and, for some domains, real project repos
+nested one level inside.  Agenda scanning only looks at each domain's
+own top-level `.org' files -- never recursing into a nested repo,
+which would otherwise pull random `.org' files buried inside code
+projects into the agenda as noise.")
+
+;; Agenda scope: every GTD list + every domain's own top-level notes +
+;; any project files whitelisted via `momo-external-org-files' (nested
+;; inside a project subdirectory the shallow domain scan won't reach).
+;; Deliberately excludes `gtd/archive/' (done/dead items), `external/'
+;; (not Samuel's own domains -- includes the twin's schedule, kept for
+;; reference but never his agenda to track), and every nested code
+;; repo's internals.
 (defun momo/org-agenda-file-list ()
   "Compute Org's full agenda/TODO scan list."
   (let ((skip-archive-p
@@ -161,8 +174,12 @@ duration of an archive command."
      (directory-files-recursively
       (expand-file-name "gtd" momo-capture-directory) "\\.org$" nil skip-archive-p)
      (directory-files-recursively
-      (expand-file-name "domains" momo-capture-directory) "\\.org$" nil skip-archive-p)
-     (list (expand-file-name "schedule/samuel.org" momo-capture-directory))
+      (expand-file-name "roam" momo-capture-directory) "\\.org$")
+     (apply #'append
+            (mapcar (lambda (dom)
+                      (directory-files (expand-file-name dom momo-capture-directory)
+                                        t "\\.org$"))
+                    momo/org-domain-directories))
      (seq-filter #'file-exists-p momo-external-org-files))))
 
 (setq org-agenda-files (momo/org-agenda-file-list))
@@ -275,14 +292,19 @@ gtd/projects.org tagged by domain is the only place status lives."
 
 (defun momo/org-weekly-review--domains ()
   "Report domain notes sorted oldest-modified first, to surface staleness."
-  (let* ((dir (expand-file-name "domains" momo-capture-directory))
-         (sorted (sort (directory-files-recursively dir "\\.org$")
-                        (lambda (a b)
-                          (time-less-p (file-attribute-modification-time (file-attributes a))
-                                        (file-attribute-modification-time (file-attributes b)))))))
+  (let* ((files (apply #'append
+                        (mapcar (lambda (dom)
+                                  (directory-files
+                                   (expand-file-name dom momo-capture-directory)
+                                   t "\\.org$"))
+                                momo/org-domain-directories)))
+         (sorted (sort files
+                       (lambda (a b)
+                         (time-less-p (file-attribute-modification-time (file-attributes a))
+                                      (file-attribute-modification-time (file-attributes b)))))))
     (message "Oldest-touched domain notes first: %s"
              (string-join
-              (mapcar (lambda (f) (file-relative-name f dir)) (seq-take sorted 5))
+              (mapcar (lambda (f) (file-relative-name f momo-capture-directory)) (seq-take sorted 5))
               "; "))))
 
 ;; Idea -> Zettelkasten promotion.  gtd/ideas.org is the fleeting-note

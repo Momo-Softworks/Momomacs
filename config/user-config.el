@@ -34,28 +34,35 @@ otherwise.  Override with the MOMO_USE_GUIX environment variable
   :type 'boolean
   :group 'momo)
 
-(defcustom momo-projects (list (concat (getenv "HOME") "/Projects"))
-  "Location of your projects"
+(defcustom momo-projects
+  (list (cons (concat (getenv "HOME") "/Self") 2))
+  "Where projectile looks for projects.
+`~/Self' now holds every domain folder directly, with real code repos
+nested one level inside the relevant domain (e.g. `Self/momo-softworks/Sigil').
+The depth-2 cons form tells projectile to look that far down rather
+than just at Self's own immediate children."
   :type 'list
   :group 'momo)
 
-(defcustom momo-roam-directory (concat (getenv "HOME") "/Documents/Org/roam")
+(defcustom momo-roam-directory (concat (getenv "HOME") "/Self/roam")
   "Location of your org-roam"
   :type 'string
   :group 'momo)
 
-(defcustom momo-capture-directory (concat (getenv "HOME") "/Documents/Org")
-  "Location of your org captures"
+(defcustom momo-capture-directory (concat (getenv "HOME") "/Self")
+  "Root of the unified mind-space: gtd/, roam/, and one folder per
+domain (each holding both notes and, where relevant, real project
+repos nested inside)."
   :type 'string
   :group 'momo)
 
 (defcustom momo-external-org-files
-  (list (concat (getenv "HOME") "/Projects/personal/spritely-learning-helper/ROADMAP.org")
-        (concat (getenv "HOME") "/Projects/personal/spritely-learning-helper/QUESTIONS.org"))
-  "Org files outside `momo-capture-directory' that should still be scanned
-by the agenda -- typically planning docs living inside a self-contained,
-version-controlled project (its own git history, its own tooling) that
-would lose those benefits if physically relocated into Documents/Org.
+  (list (concat (getenv "HOME") "/Self/personal/spritely-learning-helper/ROADMAP.org")
+        (concat (getenv "HOME") "/Self/personal/spritely-learning-helper/QUESTIONS.org"))
+  "Org files nested inside a project directory under `momo-capture-directory'
+that the ordinary shallow per-domain scan won't reach on its own --
+typically planning docs living inside a self-contained,
+version-controlled project (its own git history, its own tooling).
 Tag headings/files in these projects with the relevant domain tag
 \(see `org-tag-alist' in org-config.el) so they still filter correctly."
   :type '(repeat file)
