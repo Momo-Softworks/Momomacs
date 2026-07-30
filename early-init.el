@@ -46,4 +46,34 @@
     (add-to-list 'exec-path guix-bin)
     (setenv "PATH" (concat guix-bin path-separator (getenv "PATH")))))
 
+;; EXWM session detection.  The Guix `emacs-exwm' xsession launches
+;; `emacs --eval "(cond ((file-exists-p \"~/.exwm\") (load-file \"~/.exwm\"))
+;;                      ((not (featurep 'exwm)) (require 'exwm) (exwm-wm-mode) ...))"'.
+;; Emacs auto-loads init.el during *normal* startup FIRST, and only afterwards
+;; evaluates that `--eval'.  init.el gates the whole EXWM block on EXWM_LAUNCH,
+;; so unless we set it here it stays unset during the normal load -- the WM then
+;; only came up on a SECOND, full re-load of init.el triggered by ~/.exwm, a
+;; fragile pass any earlier startup error (e.g. a bad Org agenda file) aborts,
+;; leaving Emacs stuck as a non-WM frame on "Momomacs loaded".
+;;
+;; Setting EXWM_LAUNCH now, before init.el's normal load, makes that single
+;; normal load bring up EXWM.  ~/.exwm's guard (see files/exwm-init.el in the
+;; Guix home config) then sees EXWM_LAUNCH already set and does nothing, so
+;; there is no second init pass.  Match on the launcher-specific `exwm-wm-mode'
+;; token, NOT a bare "exwm" substring, so merely opening a file whose path
+;; contains "exwm" (e.g. the exwm.el module) never trips this.
+(let ((exwm-session nil))
+  (dolist (arg command-line-args)
+    (when (and (stringp arg) (string-search "exwm-wm-mode" arg))
+      (setq exwm-session t)))
+  (when exwm-session
+    (setenv "EXWM_LAUNCH" "1")
+    ;; A window manager wants no tool/menu/scroll bars.  Suppress them via the
+    ;; initial frame parameters (flicker-free, before the first frame) rather
+    ;; than the post-hoc `*-mode' toggles ~/.exwm used to run.
+    (dolist (param '((tool-bar-lines . 0)
+                     (menu-bar-lines . 0)
+                     (vertical-scroll-bars . nil)))
+      (push param default-frame-alist))))
+
 ;;; early-init.el ends here
