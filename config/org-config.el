@@ -164,23 +164,43 @@ projects into the agenda as noise.")
 ;; (not Samuel's own domains -- includes the twin's schedule, kept for
 ;; reference but never his agenda to track), and every nested code
 ;; repo's internals.
+(defun momo/org-agenda-file-usable-p (file)
+  "Return non-nil when FILE is a real Org file worth scanning.
+Excludes Emacs lock symlinks (`.#foo.org') and auto-save droppings
+(`#foo.org'): both share the `.org' suffix, so the `directory-files'
+regexps below happily match them.  This matters beyond noise -- a stale
+`.#foo.org' left behind by a crashed/killed Emacs is a *dangling*
+symlink (its target names a now-dead PID).  Org's startup agenda-file
+check then prompts [R]emove/[A]bort on it, and the `Abort' signals an
+error; under EXWM that error aborts startup before the window manager
+comes up, leaving Emacs stuck as a bare frame.  The trailing
+`file-exists-p' (which follows symlinks to their target) drops such
+dangling locks outright, and the prefix checks also cover a lock that
+happens to still point at a live file."
+  (let ((name (file-name-nondirectory file)))
+    (and (not (string-prefix-p ".#" name))
+         (not (string-prefix-p "#" name))
+         (file-exists-p file))))
+
 (defun momo/org-agenda-file-list ()
   "Compute Org's full agenda/TODO scan list."
   (let ((skip-archive-p
          (lambda (dir)
            (not (string-equal (file-name-nondirectory (directory-file-name dir))
                                "archive")))))
-    (append
-     (directory-files-recursively
-      (expand-file-name "gtd" momo-capture-directory) "\\.org$" nil skip-archive-p)
-     (directory-files-recursively
-      (expand-file-name "roam" momo-capture-directory) "\\.org$")
-     (apply #'append
-            (mapcar (lambda (dom)
-                      (directory-files (expand-file-name dom momo-capture-directory)
-                                        t "\\.org$"))
-                    momo/org-domain-directories))
-     (seq-filter #'file-exists-p momo-external-org-files))))
+    (seq-filter
+     #'momo/org-agenda-file-usable-p
+     (append
+      (directory-files-recursively
+       (expand-file-name "gtd" momo-capture-directory) "\\.org$" nil skip-archive-p)
+      (directory-files-recursively
+       (expand-file-name "roam" momo-capture-directory) "\\.org$")
+      (apply #'append
+             (mapcar (lambda (dom)
+                       (directory-files (expand-file-name dom momo-capture-directory)
+                                         t "\\.org$"))
+                     momo/org-domain-directories))
+      momo-external-org-files))))
 
 (setq org-agenda-files (momo/org-agenda-file-list))
 
