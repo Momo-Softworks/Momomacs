@@ -61,17 +61,22 @@ Override in your overlay for your capture tool."
   :group 'momo)
 
 (defcustom momo-exwm-screenshot-region-clip-command
-  "import png:- | xclip -selection clipboard -t image/png"
+  "import png:- | setsid xclip -selection clipboard -t image/png"
   "Shell command copying an interactively-selected region to the clipboard.
 No file is written.  The default pipes ImageMagick's `import' into
-`xclip'.  Override in your overlay for your capture tool."
+`xclip'.  `setsid' detaches `xclip' into its own session so it survives
+Emacs reaping the launcher process group -- without it the backgrounded
+`xclip' that serves the selection is killed and the clipboard stays
+empty.  Override in your overlay for your capture tool."
   :type 'string
   :group 'momo)
 
 (defcustom momo-exwm-screenshot-full-clip-command
-  "import -window root png:- | xclip -selection clipboard -t image/png"
+  "import -window root png:- | setsid xclip -selection clipboard -t image/png"
   "Shell command copying the whole screen to the clipboard.
-No file is written.  Override in your overlay for your capture tool."
+No file is written.  See `momo-exwm-screenshot-region-clip-command' for
+why `xclip' is wrapped in `setsid'.  Override in your overlay for your
+capture tool."
   :type 'string
   :group 'momo)
 
