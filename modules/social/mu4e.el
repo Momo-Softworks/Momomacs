@@ -131,11 +131,36 @@ rather than erroring."
 
 (momo/mail-load-accounts)
 
+(defun momo/mail-view-copy-url ()
+  "Copy a URL from the current mu4e message, HTML or plain text.
+mu4e only builds its numbered link map (which `mu4e-view-save-url' reads)
+for plain-text renders; on HTML messages it defers to the shr renderer's
+own links (see the `mu4e--view-html-displayed-p' guard in mu4e-view), so
+that map stays nil and a bare `k' errors with \"hash-table-p, nil\".
+Prefer the shr link at point, then mu4e's numbered picker, then
+`shr-copy-url' as a fallback."
+  (interactive)
+  (let ((url (get-text-property (point) 'shr-url)))
+    (cond
+     ((stringp url)
+      (kill-new url)
+      (message "Copied URL: %s" url))
+     ((and (boundp 'mu4e--view-link-map)
+           (hash-table-p mu4e--view-link-map)
+           (> (hash-table-count mu4e--view-link-map) 0))
+      (call-interactively #'mu4e-view-save-url))
+     (t
+      (call-interactively #'shr-copy-url)))))
+
 ;; mu4e is distributed with the external `mu' program rather than ELPA, so
 ;; non-Guix users install it with their operating system package manager.
 (use-package mu4e
   :ensure nil
   :commands (mu4e mu4e-compose-new)
+  :bind (:map mu4e-view-mode-map
+              ;; `k' (mu4e-view-save-url) errors on HTML-only messages; route it
+              ;; through a copier that also handles shr links. See #2094.
+              ("k" . momo/mail-view-copy-url))
   :init
   (setq mail-user-agent 'mu4e-user-agent
         mu4e-maildir momo-mail-maildir
