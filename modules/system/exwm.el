@@ -58,6 +58,51 @@ here rather than dropped from the layout, since both belong to the
              (member exwm-class-name '("Firefox" "LibreWolf" "Chromium")))
     (exwm-workspace-rename-buffer exwm-title)))
 
+(defun momo/exwm-screenshot (&optional full to-file)
+  "Capture a screenshot of an interactively-selected region.
+With FULL non-nil, capture the whole screen instead.
+
+By default the image is copied to the clipboard and no file is
+written.  When TO-FILE is non-nil (interactively, with a prefix
+argument) the image is instead saved into
+`momo-exwm-screenshot-directory' under a timestamped name, and once
+written its path is copied to the kill ring."
+  (interactive (list nil current-prefix-arg))
+  (if to-file
+      (let* ((dir (expand-file-name momo-exwm-screenshot-directory))
+             (file (expand-file-name
+                    (format-time-string "screenshot-%Y-%m-%d-%H%M%S.png")
+                    dir))
+             (template (if full
+                           momo-exwm-screenshot-full-command
+                         momo-exwm-screenshot-region-command))
+             (program (car (split-string template "[ \t]+" t))))
+        (unless (and program (executable-find program))
+          (user-error "Screenshot command %S not found on PATH" program))
+        (make-directory dir t)
+        (make-process
+         :name "exwm-screenshot"
+         :command (list shell-file-name shell-command-switch
+                        (replace-regexp-in-string
+                         "%f" (shell-quote-argument file) template t t))
+         :sentinel (lambda (_proc event)
+                     (when (and (string-prefix-p "finished" event)
+                                (file-exists-p file))
+                       (kill-new file)
+                       (message "Screenshot saved: %s (path copied)" file)))))
+    (let* ((template (if full
+                         momo-exwm-screenshot-full-clip-command
+                       momo-exwm-screenshot-region-clip-command))
+           (program (car (split-string template "[ \t]+" t))))
+      (unless (and program (executable-find program))
+        (user-error "Screenshot command %S not found on PATH" program))
+      (make-process
+       :name "exwm-screenshot"
+       :command (list shell-file-name shell-command-switch template)
+       :sentinel (lambda (_proc event)
+                   (when (string-prefix-p "finished" event)
+                     (message "Screenshot copied to clipboard")))))))
+
 (defun momo/exwm-run-init-commands ()
   "Run commands listed in `momo-exwm-init-commands'."
   (dolist (command momo-exwm-init-commands)
@@ -139,6 +184,11 @@ here rather than dropped from the layout, since both belong to the
                              (interactive)
                              (momo/exwm-launch-command momo-exwm-default-browser-command)))
           (,(kbd "s-g") . exwm-input-grab-keyboard)
+          (,(kbd "s-s") . momo/exwm-screenshot)
+          (,(kbd "s-S") . (lambda ()
+                            (interactive)
+                            (momo/exwm-screenshot t current-prefix-arg)))
+          (,(kbd "<print>") . momo/exwm-screenshot)
           ,@(mapcar (lambda (i)
                       `(,(kbd (format "s-%d" i)) .
                         (lambda ()

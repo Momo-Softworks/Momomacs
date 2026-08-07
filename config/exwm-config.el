@@ -39,6 +39,42 @@ overlay with a plist like (1 \"HDMI-1\" 2 \"HDMI-1\" 3 \"DP-1\" …)."
   :type '(repeat (choice integer string))
   :group 'momo)
 
+(defcustom momo-exwm-screenshot-directory "~/Pictures"
+  "Directory where `momo/exwm-screenshot' saves captures.
+Created on demand if it does not exist."
+  :type 'directory
+  :group 'momo)
+
+(defcustom momo-exwm-screenshot-region-command "import %f"
+  "Shell command capturing an interactively-selected region.
+The token `%f' is replaced with the shell-quoted output file path.
+The default uses ImageMagick's `import' (click a window or drag a
+rectangle).  Override in your overlay for your capture tool."
+  :type 'string
+  :group 'momo)
+
+(defcustom momo-exwm-screenshot-full-command "import -window root %f"
+  "Shell command capturing the whole screen.
+The token `%f' is replaced with the shell-quoted output file path.
+Override in your overlay for your capture tool."
+  :type 'string
+  :group 'momo)
+
+(defcustom momo-exwm-screenshot-region-clip-command
+  "import png:- | xclip -selection clipboard -t image/png"
+  "Shell command copying an interactively-selected region to the clipboard.
+No file is written.  The default pipes ImageMagick's `import' into
+`xclip'.  Override in your overlay for your capture tool."
+  :type 'string
+  :group 'momo)
+
+(defcustom momo-exwm-screenshot-full-clip-command
+  "import -window root png:- | xclip -selection clipboard -t image/png"
+  "Shell command copying the whole screen to the clipboard.
+No file is written.  Override in your overlay for your capture tool."
+  :type 'string
+  :group 'momo)
+
 (defcustom momo-exwm-init-commands
   (list momo-exwm-xrandr-command
         "xsetroot -cursor_name left_ptr"
