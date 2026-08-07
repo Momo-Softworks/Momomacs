@@ -103,6 +103,38 @@ written its path is copied to the kill ring."
                    (when (string-prefix-p "finished" event)
                      (message "Screenshot copied to clipboard")))))))
 
+(defun momo/exwm-screenshot-annotate (&optional to-file)
+  "Capture a region, draw on it, then place the annotated image on the
+clipboard.  With a prefix argument TO-FILE, save it into
+`momo-exwm-screenshot-directory' under a timestamped name instead, and
+copy that path to the kill ring."
+  (interactive "P")
+  (let* ((file (and to-file
+                    (expand-file-name
+                     (format-time-string "screenshot-%Y-%m-%d-%H%M%S.png")
+                     (expand-file-name momo-exwm-screenshot-directory))))
+         (template (if to-file
+                       momo-exwm-screenshot-annotate-command
+                     momo-exwm-screenshot-annotate-clip-command))
+         (program (car (split-string template "[ \t]+" t))))
+    (unless (and program (executable-find program))
+      (user-error "Screenshot command %S not found on PATH" program))
+    (when to-file
+      (make-directory (file-name-directory file) t))
+    (make-process
+     :name "exwm-screenshot"
+     :command (list shell-file-name shell-command-switch
+                    (if to-file
+                        (replace-regexp-in-string
+                         "%f" (shell-quote-argument file) template t t)
+                      template))
+     :sentinel (lambda (_proc event)
+                 (when (string-prefix-p "finished" event)
+                   (if (and file (file-exists-p file))
+                       (progn (kill-new file)
+                              (message "Screenshot saved: %s (path copied)" file))
+                     (message "Annotated screenshot copied to clipboard")))))))
+
 (defun momo/exwm-run-init-commands ()
   "Run commands listed in `momo-exwm-init-commands'."
   (dolist (command momo-exwm-init-commands)
@@ -189,6 +221,7 @@ written its path is copied to the kill ring."
                             (interactive)
                             (momo/exwm-screenshot t current-prefix-arg)))
           (,(kbd "<print>") . momo/exwm-screenshot)
+          (,(kbd "s-a") . momo/exwm-screenshot-annotate)
           ,@(mapcar (lambda (i)
                       `(,(kbd (format "s-%d" i)) .
                         (lambda ()

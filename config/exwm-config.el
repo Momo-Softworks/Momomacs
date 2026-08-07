@@ -80,6 +80,23 @@ capture tool."
   :type 'string
   :group 'momo)
 
+(defcustom momo-exwm-screenshot-annotate-clip-command
+  "flameshot gui --raw | setsid xclip -selection clipboard -t image/png"
+  "Shell command capturing a region, letting you draw on it, then copying
+the annotated image to the clipboard.  No file is written.  The default
+uses flameshot's in-app toolbar (pen, arrows, boxes, text, blur); accept
+the capture (Enter) to emit it.  See
+`momo-exwm-screenshot-region-clip-command' for the `setsid' rationale."
+  :type 'string
+  :group 'momo)
+
+(defcustom momo-exwm-screenshot-annotate-command "flameshot gui --raw > %f"
+  "Shell command capturing a region to annotate, saved to a file.
+The token `%f' is replaced with the shell-quoted output file path.
+Override in your overlay for your capture tool."
+  :type 'string
+  :group 'momo)
+
 (defcustom momo-exwm-init-commands
   (list momo-exwm-xrandr-command
         "xsetroot -cursor_name left_ptr"
