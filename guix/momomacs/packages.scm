@@ -113,6 +113,7 @@
     ;; --- System / terminal ---
     "emacs-eat"
     "emacs-exwm"
+    "emacs-desktop-environment" ;modules/system/exwm.el (:demand t volume/brightness/media keys)
     "emacs-ednc"               ;modules/system/notifications.el (D-Bus server)
     "emacs-posframe"           ;  ""  toast rendering (also via vertico-posframe)
     "emacs-xdg-launcher"
