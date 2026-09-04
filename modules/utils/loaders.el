@@ -47,6 +47,8 @@ PACKAGE-LIST is an alist of (PACKAGE-SYMBOL . RELATIVE-PATH) pairs."
 						 (xdg-launcher . "system/xdg-launcher")
 						 (exwm . "system/exwm")
 						 (notifications . "system/notifications")
+						 (clipboard . "system/clipboard")
+						 (screensaver . "system/screensaver")
 						 (pinentry . "system/pinentry")
 						 (packwiz . "gaming/packwiz")
 						 (modus-themes . "UI/modus-themes")

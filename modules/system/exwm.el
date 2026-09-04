@@ -13,6 +13,7 @@
 (declare-function exwm-workspace-rename-buffer "ext:exwm-workspace")
 (declare-function exwm-wm-mode "ext:exwm")
 (declare-function xdg-launcher-run-app "ext:xdg-launcher")
+(declare-function momo/screensaver-lock "screensaver")
 
 (defun momo/exwm-launch-command (command)
   "Launch shell COMMAND asynchronously."
@@ -207,6 +208,12 @@ copy that path to the kill ring."
           (,(kbd "<XF86AudioLowerVolume>") . desktop-environment-volume-decrement)
           (,(kbd "<XF86AudioMute>") . desktop-environment-toggle-mute)
           (,(kbd "<XF86AudioMicMute>") . desktop-environment-toggle-microphone-mute)
+          (,(kbd "<XF86MonBrightnessUp>") . desktop-environment-brightness-increment)
+          (,(kbd "<XF86MonBrightnessDown>") . desktop-environment-brightness-decrement)
+          ;; Manual lock.  The same entry point the idle timer in
+          ;; system/screensaver.el uses, so pressing it twice or racing the
+          ;; timer cannot stack two lockers.
+          (,(kbd "s-l") . momo/screensaver-lock)
           (,(kbd "s-p") . xdg-launcher-run-app)
           (,(kbd "s-`") . (lambda ()
                             (interactive)
