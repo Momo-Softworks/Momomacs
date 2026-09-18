@@ -137,10 +137,19 @@ copy that path to the kill ring."
                      (message "Annotated screenshot copied to clipboard")))))))
 
 (defun momo/exwm-run-init-commands ()
-  "Run commands listed in `momo-exwm-init-commands'."
+  "Run commands listed in `momo-exwm-init-commands'.
+A command that is a plain invocation is skipped when its program is not
+installed, so a stale entry degrades quietly instead of erroring at
+login.  That guard cannot be applied to a command containing shell
+syntax -- a variable assignment, pipeline or conditional -- because its
+first word is not a program name at all: an entry beginning
+\"ext=$(xrandr ...\" was being dropped silently, which is precisely the
+failure the guard is supposed to make survivable, not cause.  Such
+commands go to the shell, the only thing that can parse them."
   (dolist (command momo-exwm-init-commands)
     (let ((program (car (split-string command "[ \t]+" t))))
-      (when (and program (executable-find program))
+      (when (or (string-match-p "[=$|;&<>(){}`]" command)
+                (and program (executable-find program)))
         (momo/exwm-launch-command command)))))
 
 (use-package desktop-environment
