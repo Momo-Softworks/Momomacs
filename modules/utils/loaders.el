@@ -43,6 +43,7 @@ PACKAGE-LIST is an alist of (PACKAGE-SYMBOL . RELATIVE-PATH) pairs."
 						 (org-roam . "org/roam")
 						 (org-fragtog . "org/fragtog")
 						 (citeproc . "org/citeproc")
+						 (teleprompter . "org/teleprompter")
 						 (eat . "system/eat")
 						 (xdg-launcher . "system/xdg-launcher")
 						 (exwm . "system/exwm")

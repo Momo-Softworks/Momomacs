@@ -92,6 +92,7 @@
    org-roam
    org-fragtog
    citeproc
+   teleprompter
       
    ;; Social
    elfeed
