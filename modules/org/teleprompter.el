@@ -16,7 +16,7 @@
   :type 'integer
   :group 'momo)
 
-(defcustom momo-teleprompter-width-fraction 0.6
+(defcustom momo-teleprompter-width-fraction 0.35
   "Width of the teleprompter frame, as a fraction of its target monitor's
 pixel width (the monitor under the selected frame when the command is
 invoked -- not the combined width of a multi-monitor setup)."
