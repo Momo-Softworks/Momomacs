@@ -120,17 +120,28 @@
     "emacs-bluetooth"
     "emacs-pinentry"
 
-    ;; --- TeX toolchain: org-fragtog + eww LaTeX math rendering ---
-    ;; scheme-basic is too minimal for Org's preview preamble; these cover the
-    ;; packages Org includes in math fragments (color/graphicx, amsmath,
-    ;; amssymb, ulem).  Emacs also needs GUIX_TEXMF set so `latex' finds this
-    ;; tree -- see modules/utils/guix.el.
+    ;; --- TeX toolchain: org-fragtog + eww LaTeX math rendering, plus full
+    ;; Org LaTeX PDF export (`org-latex-export-to-pdf') ---
+    ;; scheme-basic is too minimal for either. The first five cover Org's
+    ;; math-fragment preview preamble (color/graphicx, amsmath, amssymb,
+    ;; ulem); the rest cover Org's default LaTeX export preamble
+    ;; (org-latex-default-packages-alist), without which `org-latex-export'
+    ;; fails outright on any document ("File `wrapfig.sty' not found").
+    ;; `rotating' (also in that default preamble) needs no separate entry --
+    ;; its .sty ships bundled inside texlive-graphics already.  Emacs also
+    ;; needs GUIX_TEXMF set so `latex' finds this tree -- see
+    ;; modules/utils/guix.el.
     "texlive-scheme-basic"
     "texlive-dvisvgm"
     "texlive-graphics"     ;graphicx + color
     "texlive-amsmath"
     "texlive-amsfonts"     ;amssymb
     "texlive-ulem"
+    "texlive-wrapfig"
+    "texlive-capt-of"
+    "texlive-hyperref"
+    "texlive-geometry"
+    "texlive-parskip"
 
     ;; --- Flycheck linter backends ---
     "jq"                    ;json-jq checker
