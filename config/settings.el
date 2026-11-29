@@ -8,8 +8,10 @@
 
 ;; UI Settings
 (menu-bar-mode -1)    ; Disable menu bar
-(tool-bar-mode -1)    ; Disable tool bar
-(scroll-bar-mode -1)  ; Disable scroll bar
+;; An Emacs built without a GUI toolkit (e.g. Guix's emacs-no-x, used for
+;; headless daemons) has no scroll-bar-mode, and calling it aborts init.
+(when (fboundp 'tool-bar-mode) (tool-bar-mode -1))     ; Disable tool bar
+(when (fboundp 'scroll-bar-mode) (scroll-bar-mode -1)) ; Disable scroll bar
 
 ;; Font settings
 (set-face-attribute 'default nil :height 120)
