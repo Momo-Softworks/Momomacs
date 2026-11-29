@@ -46,6 +46,7 @@ PACKAGE-LIST is an alist of (PACKAGE-SYMBOL . RELATIVE-PATH) pairs."
 						 (xdg-launcher . "system/xdg-launcher")
 						 (exwm . "system/exwm")
 						 (pinentry . "system/pinentry")
+						 (emcp . "system/emcp")
 						 (packwiz . "gaming/packwiz")
 						 (modus-themes . "UI/modus-themes"))))
 

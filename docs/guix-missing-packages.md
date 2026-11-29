@@ -19,6 +19,7 @@ reproducible. Until then, no action is required — the fallback covers them.
 | `emacs-elfeed-tube-mpv` | `modules/social/elfeed.el` | github: `karthink/elfeed-tube` | `elfeed-tube` itself **is** in Guix; the `-mpv` companion file isn't packaged separately. Likely just add `elfeed-tube-mpv.el` to the existing `emacs-elfeed-tube` package (needs `emacs-mpv`). |
 | `emacs-eca` | `modules/programming/eca.el` | github: `editor-code-assistant/eca-emacs` (verify) | Editor Code Assistant client. Also relies on a vendored `~/.emacs.d/eca/eca` server binary, which is independent of the elisp package. |
 | `emacs-packwiz` | `modules/gaming/packwiz.el` | github: `chubbymomo/packwiz.el` | Momo's own package (recipe already pinned in the module). Natural fit for the Momo channel. |
+| `emacs-emcp` | `modules/system/emcp.el` | github: `chubbymomo/emcp.el` | Momo's own package; only loaded when `momo-emcp-enable` is t. Plain `emacs-build-system`, no dependencies beyond Emacs 30 and Org (org-roam optional). Package it like `emacs-packwiz` once the repo has a tagged commit. |
 
 ## How to retire an entry
 

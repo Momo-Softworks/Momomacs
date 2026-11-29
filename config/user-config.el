@@ -83,6 +83,20 @@ Momomacs loads from it, when present, in three phases:
   :type 'directory
   :group 'momo)
 
+(defcustom momo-emcp-enable nil
+  "Non-nil turns on emcp, which lets MCP clients such as Claude work in this Emacs.
+They get structured tools for your Org TODOs, agenda, org-roam notes and
+files (see modules/system/emcp.el).  Set it in your personal early.el."
+  :type 'boolean
+  :group 'momo)
+
+(defcustom momo-emcp-include-config nil
+  "Non-nil also lets emcp edit this Emacs configuration (`user-emacs-directory').
+Anything written there runs as code the next time Emacs starts, so only
+turn this on for an Emacs where that is acceptable."
+  :type 'boolean
+  :group 'momo)
+
 ;; Ensure directories exist
 (unless (file-directory-p momo-capture-directory)
   (make-directory momo-capture-directory 1))

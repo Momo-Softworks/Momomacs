@@ -100,7 +100,8 @@
 
    ;; System (uncomment if needed)
    bluetooth
-   pinentry))
+   pinentry
+   emcp))                               ;only acts when `momo-emcp-enable'
    ;;exwm
       
 
