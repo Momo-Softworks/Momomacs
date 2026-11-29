@@ -24,6 +24,7 @@ elpa/
 geiser-history*
 
 # Local data/builds
+emcp/
 eca/
 tree-sitter/
 parinfer-rust/
