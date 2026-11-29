@@ -38,7 +38,8 @@
     "emacs-doom-modeline"
     "emacs-modus-themes"
     "emacs-dashboard"
-    "emacs-which-key"
+    ;; which-key is built into Emacs 30+, and Guix no longer has a
+    ;; separate emacs-which-key package (the spec made the manifest fail).
 
     ;; --- Editing / keybindings ---
     "emacs-general"
