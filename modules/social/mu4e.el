@@ -70,7 +70,7 @@ Signal `user-error' for missing fields or ambiguous names and addresses."
         (user-error "Mail account %S needs a non-empty %S"
                     (or (plist-get account :name) account) field))))
   (dolist (field '(:name :address :maildir))
-    (when-let ((duplicates
+    (when-let* ((duplicates
                 (momo/mail--duplicate-values
                  (mapcar (lambda (account) (plist-get account field)) accounts))))
       (user-error "Duplicate mail account %S values: %S" field duplicates)))

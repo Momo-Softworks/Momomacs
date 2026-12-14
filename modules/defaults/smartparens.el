@@ -1,3 +1,4 @@
+;; -*- lexical-binding: t; -*-
 ;;; smartparens.el — Disabled: conflicts with parinfer-rust
 ;;;
 ;;; smartparens auto-inserts closing parens which fights with parinfer's

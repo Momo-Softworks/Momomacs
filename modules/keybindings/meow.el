@@ -1,3 +1,4 @@
+;; -*- lexical-binding: t; -*-
 (defvar momo/meow-mu4e-state-keymap
   (let ((keymap (make-sparse-keymap)))
     (define-key keymap (kbd "SPC") 'meow-keypad)

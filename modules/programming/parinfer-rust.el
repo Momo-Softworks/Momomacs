@@ -1,3 +1,4 @@
+;; -*- lexical-binding: t; -*-
 ;;; parinfer-rust.el — Parinfer minor mode via parinfer-rust
 ;;;
 ;;; parinfer-rust-mode is a minor mode that automatically manages parentheses
@@ -77,6 +78,11 @@
     "Non-nil for the dynamic extent of `org-babel-tangle'.
 Also used by the force-enable advice below as a defense-in-depth
 guard, though the real fix is the hook removal here.")
+  ;; The let* below must bind these hooks dynamically even when
+  ;; scheme/racket haven't loaded yet (tangling is what loads them), so
+  ;; declare them special under lexical-binding.
+  (defvar scheme-mode-hook nil)
+  (defvar racket-mode-hook nil)
   (with-eval-after-load 'ob-tangle
     (advice-add 'org-babel-tangle :around
                 (lambda (orig-fn &rest args)
