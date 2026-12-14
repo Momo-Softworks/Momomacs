@@ -39,7 +39,11 @@
     "emacs-doom-modeline"
     "emacs-modus-themes"
     "emacs-dashboard"
-    "emacs-which-key"
+    ;; which-key is bundled with Emacs 30 itself (Guix no longer packages it
+    ;; separately — only emacs-which-key-posframe remains). `guix.el's
+    ;; `momo/package-on-load-path-p' finds it via `locate-library' regardless
+    ;; and forces :ensure nil, so modules/keybindings/which-key.el keeps
+    ;; loading it on the Guix path with nothing listed here.
 
     ;; --- Editing / keybindings ---
     "emacs-general"
