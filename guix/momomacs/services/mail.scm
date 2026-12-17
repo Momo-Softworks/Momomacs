@@ -186,16 +186,47 @@
                              (momomacs-mail-account-address account)))
                      accounts))
          (mu (file-append (specification->package "mu") "/bin/mu")))
+    ;; `mu init' wipes the Xapian index, so running it on every activation
+    ;; threw away the whole mail index at each `guix home reconfigure'.
+    ;; Initialise only when there is no index yet, or when the init
+    ;; arguments (maildir + personal addresses) differ from those recorded
+    ;; at the last init -- the one case where re-initialising is wanted.
+    ;; An existing index without a record is adopted as-is.
     #~(begin
         (use-modules (guix build utils))
-        (let ((home (getenv "HOME")))
+        (let* ((home (getenv "HOME"))
+               (args (cons* "--maildir" (string-append home "/" #$maildir)
+                            '#$addresses))
+               (mu-cache (string-append (or (getenv "XDG_CACHE_HOME")
+                                            (string-append home "/.cache"))
+                                        "/mu"))
+               (index? (file-exists?
+                        (string-append mu-cache "/xapian/iamglass")))
+               (stamp (string-append mu-cache "/momomacs-init-args"))
+               ;; A missing or unreadable record counts as none.
+               (recorded (and (file-exists? stamp)
+                              (let ((v (call-with-input-file stamp read)))
+                                (and (list? v) v))))
+               (record! (lambda ()
+                          (mkdir-p mu-cache)
+                          (call-with-output-file stamp
+                            (lambda (port) (write args port))))))
           (mkdir-p (string-append home "/.local/state/msmtp"))
           (for-each (lambda (directory)
                       (mkdir-p (string-append home "/" directory)))
                     '#$directories)
-          (apply invoke #$mu "init"
-                 "--maildir" (string-append home "/" #$maildir)
-                 '#$addresses)))))
+          (cond
+           ((not index?)
+            (apply invoke #$mu "init" args)
+            (record!))
+           ((not recorded)
+            (record!))
+           ((not (equal? recorded args))
+            (apply invoke #$mu "init" args)
+            (record!)
+            (format (current-error-port)
+                    "momomacs mail: maildir/addresses changed; mu index \
+was re-initialised -- run `mu index' to rebuild it.~%")))))))
 
 (define home-momomacs-mail-service-type
   (service-type
